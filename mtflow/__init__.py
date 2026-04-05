@@ -1,36 +1,30 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING, Callable, Any, Awaitable
+from typing import TYPE_CHECKING, Callable, Any, cast
 if TYPE_CHECKING:
+    from collections.abc import Awaitable
+    from mtflow.tracking.histories.backtest_history import BacktestHistory
+    from pfund.engines.base_engine import BaseEngine
     from mtflow.transport.ws_client import WebSocketClient
-
-import atexit
+    from mtflow.contexts.base_context import BaseContext
+    
 from importlib.metadata import version
 
-from mtflow.enums.event import Event
+from pfund.enums import Environment
 from mtflow.config import get_config, configure, configure_logging
-from mtflow.context import MTFlowContext
 
 
-_context: MTFlowContext | None = None
+_context: BaseContext | None = None
 _ws_client: WebSocketClient | None = None
 
 
-async def emit(event: Event, data: dict):
-    ws_client = await get_ws_client()
-    await ws_client.send({"event": event, "data": data})
-    
-    
-def get_context() -> MTFlowContext:
-    """Get or create the global context."""
+def get_context() -> BaseContext:
     global _context
     if _context is None:
-        _context = MTFlowContext()
-        # Register cleanup on interpreter shutdown
-        atexit.register(_context.stop)
+        raise ValueError("Context is not set")
     return _context
 
 
-async def get_ws_client(url: str = "", callback: Callable[[dict], Any | Awaitable[Any]] | None = None) -> WebSocketClient:
+def get_ws_client(url: str = "", callback: Callable[[dict[str, Any]], Any | Awaitable[Any]] | None = None) -> WebSocketClient:
     '''
     Args:
         url: websocket server url to connect to, 
@@ -41,26 +35,55 @@ async def get_ws_client(url: str = "", callback: Callable[[dict], Any | Awaitabl
     global _ws_client
     if _ws_client is None:
         _ws_client = WebSocketClient(url=url, callback=callback)
-        await _ws_client.connect()
     return _ws_client
 
 
-def start(ws_server: bool = False):
-    """Start services in background threads, optionally start WS server as subprocess."""
+def get_history(env: Environment | str) -> BacktestHistory:
+    env = Environment[env.upper()]
+    if env == Environment.BACKTEST:
+        from mtflow.tracking.histories.backtest_history import BacktestHistory
+        return BacktestHistory()
+    else:
+        raise ValueError(f"Invalid environment: {env}")
+
+
+def start_run(
+    engine: BaseEngine,
+    project: str='',
+    description: str='',
+    templates: list[str] | None = None,
+) -> BaseContext:
+    '''
+    Args:
+        engine: pfund's engine object
+        project: project name
+        description: description of the run
+        templates: list of templates to run
+    '''
+    global _context
+    env = Environment[engine.env.upper()]
+    if env == Environment.BACKTEST:
+        from pfund.engines.backtest_engine import BacktestEngine
+        from mtflow.contexts.backtest_context import BacktestContext
+        _context = BacktestContext(
+            engine=cast(BacktestEngine, engine), 
+            project=project, 
+            description=description, 
+            templates=templates, 
+        )
+    # TODO: add live context
+    # elif env == Environment.LIVE:
+    #     from mtflow.contexts.live_context import LiveContext
+    #     _context = LiveContext(engine=engine)
+    else:
+        raise ValueError(f"Invalid environment: {env}")
+    _context.start()
+    return _context
+
+
+def log_metrics(metrics: dict[str, Any]):
     ctx = get_context()
-    if ws_server:
-        ctx._start_ws_server()
-    ctx.start()
-
-
-def stop() -> None:
-    """Stop all services gracefully."""
-    _context.stop()
-
-
-def reset() -> None:
-    """Reset the global context (stop services and clear configuration)."""
-    _context.reset()
+    ctx.log_metrics(metrics)
 
 
 def __getattr__(name: str):
@@ -69,21 +92,15 @@ def __getattr__(name: str):
 
 __version__ = version("mtflow")
 __all__ = [
-    # Version
     '__version__',
-    # Config
     'get_config',
     'configure',
     'configure_logging',
-    # Context
+    'start_run',
     'get_context',
+    'log_metrics',
+    'get_history',
     'get_ws_client',
-    # Lifecycle
-    'start',
-    'stop',
-    'reset',
-    # Transport
-    'emit',
 ]
 
 

@@ -3,7 +3,7 @@ import os
 from git import Repo, InvalidGitRepositoryError, NoSuchPathError, Commit
 
 
-class GitController:
+class VersionControl:
     def __init__(self, file_path: str):
         # find the root directory of the Git repository that contains the given file
         try:
@@ -12,6 +12,18 @@ class GitController:
         except (InvalidGitRepositoryError, NoSuchPathError):
             self._repo = self._repo_path = None
             print(f'{file_path} is not a git repository')
+    
+    # TODO:
+    def publish(self):
+        pass
+
+    def bump(self):
+        # bump the version
+        pass
+
+    def list(self):
+        # list versions
+        pass
 
     def is_git_repo(self):
         return self._repo is not None

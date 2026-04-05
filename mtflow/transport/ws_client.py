@@ -34,7 +34,7 @@ class WebSocketClient:
         self,
         name: str = "ws_client",
         url: str = "",
-        callback: Callable[[dict], Any | Awaitable[Any]] | None = None,
+        callback: Callable[[dict[str, Any]], Any | Awaitable[Any]] | None = None,
     ):
         '''
         Args:
@@ -48,7 +48,7 @@ class WebSocketClient:
         self.logger = logging.getLogger("mtflow")
         self.ws: WebSocket | None = None
         self.url: str = url or self._get_default_url()
-        self._callback: Callable[[dict], Any | Awaitable[Any]] | None = callback
+        self._callback: Callable[[dict[str, Any]], Any | Awaitable[Any]] | None = callback
         self._encoder = json.Encoder()
         self._decoder = json.Decoder()
         self._recv_task: asyncio.Task | None = None

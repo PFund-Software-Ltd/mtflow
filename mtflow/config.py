@@ -1,4 +1,5 @@
 from __future__ import annotations
+from typing import Any
 
 from pathlib import Path
 
@@ -15,7 +16,7 @@ __all__ = [
 
 project_name = 'mtflow'
 _config: MTFlowConfig | None = None
-_logging_config: dict | None = None
+_logging_config: dict[str, Any] | None = None
 
 DEFAULT_UVICORN_LOGGING_CONFIG = {
     "uvicorn": {
@@ -32,7 +33,7 @@ DEFAULT_UVICORN_LOGGING_CONFIG = {
 
 
 def setup_logging(
-    logging_config: dict,
+    logging_config: dict[str, Any],
     include_uvicorn: bool = False,
     env: str | None=None,
     reset: bool=False
@@ -97,7 +98,7 @@ def get_config() -> MTFlowConfig:
     return _config
 
 
-def get_logging_config() -> dict:
+def get_logging_config() -> dict[str, Any]:
     global _logging_config
     if _logging_config is None:
         _logging_config = configure_logging()
@@ -142,7 +143,7 @@ def configure(
     return config
 
 
-def configure_logging(logging_config: dict | None=None, debug: bool=False) -> dict:
+def configure_logging(logging_config: dict[str, Any] | None=None, debug: bool=False) -> dict[str, Any]:
     '''
     Loads logging config from YAML file and merges with optional user overrides.
 

@@ -4,7 +4,7 @@ channels = ["conda-forge"]
 name = "mtflow"
 platforms = ["osx-arm64", "linux-64"]
 # updating this needs to also update the version in the ci.yml and templates/ci-workflow-template.yml files
-requires-pixi = ">=0.63.2"  # command: pixi workspace requires-pixi set ">=0.63.2"
+requires-pixi = ">=0.66.0"  # command: pixi workspace requires-pixi set ">=0.66.0"
 
 [tasks]
 dev = "mtflow server run --reload --debug --web-concurrency 1"
@@ -18,20 +18,18 @@ depends-on = [
 
 [dependencies]
 python = ">=3.11.14"
-uv = ">=0.9.28"
+uv = ">=0.11.2"
+gh = ">=2.87.2"
 
 [pypi-dependencies]
-# pfund-kit = ">=0.1.2"
+# pfund = ">=0.0.2"
 # TEMP
-pfund-kit = { path = "../pfund-kit", editable = true }
-pydantic = ">=2.12.5"
-logfire = ">=4.21.0"
-litestar = { version = ">=2.19.0", extras = ["standard"] }
-websockets = ">=15.0.1"
+pfund = { path = "../pfund", editable = true }
+litestar = { version = ">=2.21.0", extras = ["standard"] }
+websockets = ">=16.0.0"
 psutil = ">=7.2.2"
 apscheduler = ">=3.11.2"
 joblib = ">=1.5.3"
-ipython = ">=9.9.0"
 gitpython = ">=3.1.46"
 
 [environments]
@@ -49,28 +47,28 @@ ta-lib = ">=0.6.4"
 numpy = "<2.4.0"  
 
 [feature.dev.pypi-dependencies]
-afterpython = ">=0.2.0"
-mtflow = { path = ".", editable = true }
+afterpython = ">=0.2.1"
+basedpyright = ">=1.38.1"
 pfund = { path = "../pfund", editable = true, extras = ['ibkr', 'ta-lib'] }
-pfeed = { path = "../pfeed", editable = true, extras = ['hf', "duckdb", 'lancedb', 'prefect', 'yfinance', 'fmp'] }
+pfeed = { path = "../pfeed", editable = true, extras = ['hf', "duckdb", 'lancedb', 'prefect', 'yfinance'] }
 pfolio = { path = "../pfolio", editable = true }
 pfund-plot = { path = "../pfund-plot", editable = true, extras = ['marimo', 'jupyter'] }
 torch = ">=2.10.0"
 scikit-learn = ">=1.8.0"
-mlflow = ">=3.9.0"
-trackio = ">=0.15.0"
-optuna = ">=4.7.0"
+mlflow = ">=3.10.1"
+trackio = ">=0.19.0"
+optuna = ">=4.8.0"
 optuna-dashboard = ">=0.20.0"
-langfuse = ">=3.11.2"
-deepeval = ">=3.7.9"
+langfuse = ">=3.14.5"
+deepeval = ">=3.8.6"
 unitycatalog-ai = ">=0.3.2"
 unitycatalog-client = ">=0.3.1"
 
-# TEMP
 [pypi-options.dependency-overrides]
 mtflow = { path = ".", editable = true }
+# TEMP
 pfund = { path = "../pfund", editable = true, extras = ['ibkr', 'ta-lib']}
-pfeed = { path = "../pfeed", editable = true, extras = ['hf', "duckdb", 'lancedb', 'prefect', 'yfinance', 'fmp'] }
+pfeed = { path = "../pfeed", editable = true, extras = ['hf', "duckdb", 'lancedb', 'prefect', 'yfinance'] }
 pfolio = { path = "../pfolio", editable = true }
 pfund-plot = { path = "../pfund-plot", editable = true, extras = ['marimo', 'jupyter']}
 pfund-kit = { path = "../pfund-kit", editable = true }

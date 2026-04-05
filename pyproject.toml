@@ -23,15 +23,12 @@ classifiers = [
 ]
 requires-python = ">=3.11"
 dependencies = [
-    "pfund-kit>=0.1.2",
-    "pydantic>=2.12.5",
-    "logfire>=4.21.0",
-    "litestar[standard]>=2.19.0",
-    "websockets>=15.0.1",
+    "pfund>=0.0.2",
+    "litestar[standard]>=2.21.0",
+    "websockets>=16.0.0",
     "psutil>=7.2.2",
     "apscheduler>=3.11.2",
     "joblib>=1.5.3",
-    "ipython>=9.9.0",
     "gitpython>=3.1.46",
 ]
 
@@ -50,8 +47,23 @@ repository = "https://github.com/PFund-Software-Ltd/mtflow"
 documentation = "https://mtflow-docs.pfund.ai"
 
 [build-system]
-requires = ["uv_build>=0.9.28,<0.10.0"]
+requires = ["uv_build>=0.11.2,<0.12.0"]
 build-backend = "uv_build"
+
+[tool.pyright]
+# typeCheckingMode = "basic"
+reportAny = false
+reportExplicitAny = false
+reportIncompatibleMethodOverride = false
+reportUnreachable = false
+reportRedeclaration = false
+reportImportCycles = false
+reportPrivateUsage = false
+reportUnusedCallResult = false
+reportImplicitOverride = false
+reportMissingTypeStubs = false
+reportUnannotatedClassAttribute = false
+reportUnnecessaryIsInstance = false
 
 [tool.uv.build-backend]
 module-name = "mtflow"

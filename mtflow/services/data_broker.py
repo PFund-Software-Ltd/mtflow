@@ -4,6 +4,8 @@ from threading import Thread
 import pfeed as pe
 
 
+# TODO: need to allow user to set storage for streaming etc.
+# TODO: this class should handle which subscribes to which and print out a graph clearly
 class DataBroker:
     def __init__(self):
         self._data_engine = pe.DataEngine(

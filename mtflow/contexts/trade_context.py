@@ -1,6 +1,7 @@
 from __future__ import annotations
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
+    from pfund.engines.trade_engine import TradeEngine
     from mtflow.services.monitor import Monitor
     from mtflow.services.recorder import Recorder
     from mtflow.services.scheduler import Scheduler
@@ -10,14 +11,23 @@ if TYPE_CHECKING:
 import os
 import threading
 
+from mtflow.contexts.base_context import BaseContext
 
-class MTFlowContext:
+
+class TradeContext(BaseContext):
     """
     Manages mtflow services lifecycle.
     Services run in background threads while the main thread runs the trading engine.
     """
 
-    def __init__(self):
+    def __init__(
+        self, 
+        engine: TradeEngine, 
+        project: str='deployment', 
+        description: str='', 
+        templates: list[str] | None = None, 
+    ):
+        super().__init__(engine=engine, project=project, description=description, templates=templates)
         self._monitor: Monitor | None = None
         self._recorder: Recorder | None = None
         self._scheduler: Scheduler | None = None
@@ -27,6 +37,10 @@ class MTFlowContext:
         self._threads: list[threading.Thread] = []
         self._running = False
         self._lock = threading.Lock()
+    
+    def start(self):
+        super().start()
+        self._run_templates()
     
     def _start_ws_server(self):
         # TODO: use config.num_workers for web-concurrency
