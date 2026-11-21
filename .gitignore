@@ -207,6 +207,9 @@ tests/data/
 .pixi
 *.egg-info
 
-.python-version
-
 .claude/
+
+.editorconfig
+
+# zed settings
+**/.zed/

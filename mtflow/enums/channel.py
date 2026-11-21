@@ -32,7 +32,7 @@ class DataChannelTopic(StrEnum):
         
         DataChannelTopic.candlestick.create_topic('1m', 'BTC_USDT') → 'candlestick:1m:BTC_USDT'
         """
-        from pfund.datas.resolution import Resolution
+        from pfund_blocks.resolution import Resolution
         return ':'.join([self.value, repr(Resolution(resolution)), symbol])
     
     

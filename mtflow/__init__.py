@@ -1,108 +1,161 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING, Callable, Any, cast
+
+from typing import TYPE_CHECKING, Any
+
 if TYPE_CHECKING:
-    from collections.abc import Awaitable
-    from mtflow.tracking.histories.backtest_history import BacktestHistory
-    from pfund.engines.base_engine import BaseEngine
-    from mtflow.transport.ws_client import WebSocketClient
-    from mtflow.contexts.base_context import BaseContext
-    
-from importlib.metadata import version
+    from types import TracebackType
 
-from pfund.enums import Environment
-from mtflow.config import get_config, configure, configure_logging
+    from mtflow.tracking.run import MTFlowRun
 
+from contextvars import ContextVar
+from dataclasses import dataclass
 
-_context: BaseContext | None = None
-_ws_client: WebSocketClient | None = None
+from mtflow.client import MTFlowClient
+from mtflow.config import configure, configure_logging, get_config
+from mtflow.enums import RunStatus
 
 
-def get_context() -> BaseContext:
-    global _context
-    if _context is None:
-        raise ValueError("Context is not set")
-    return _context
+@dataclass(frozen=True)
+class _CurrentContext:
+    client: MTFlowClient
+    run: MTFlowRun
 
 
-def get_ws_client(url: str = "", callback: Callable[[dict[str, Any]], Any | Awaitable[Any]] | None = None) -> WebSocketClient:
-    '''
-    Args:
-        url: websocket server url to connect to, 
-            if not provided, will use a default url based on environment variables:
-                MTFLOW_SERVER_HOST and MTFLOW_SERVER_PORT
-        callback: callback function to call when a message is received
-    '''
-    global _ws_client
-    if _ws_client is None:
-        _ws_client = WebSocketClient(url=url, callback=callback)
-    return _ws_client
+_current_context: ContextVar[_CurrentContext | None] = ContextVar(
+    'mtflow_context',
+    default=None,
+)
 
 
-def get_history(env: Environment | str) -> BacktestHistory:
-    env = Environment[env.upper()]
-    if env == Environment.BACKTEST:
-        from mtflow.tracking.histories.backtest_history import BacktestHistory
-        return BacktestHistory()
-    else:
-        raise ValueError(f"Invalid environment: {env}")
+class _RunContext:
+    """Context manager for a run started through the fluent API."""
+
+    def __init__(self, context: _CurrentContext):
+        self._context = context
+
+    def __enter__(self) -> MTFlowRun:
+        if _current_context.get() is not self._context:
+            raise RuntimeError("This run is no longer active")
+        return self._context.run
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: TracebackType | None,
+    ) -> bool:
+        context = _current_context.get()
+        if context is None:
+            return False
+        if context is not self._context:
+            raise RuntimeError(
+                "The active run changed before its context exited"
+            )
+
+        if exc_type is KeyboardInterrupt:
+            status = RunStatus.CANCELLED
+        elif exc_type is not None:
+            status = RunStatus.FAILED
+        else:
+            status = RunStatus.COMPLETED
+
+        end_run(status)
+        return False
+
+
+def get_run() -> MTFlowRun | None:
+    """Returns the active run, if any."""
+    context = _current_context.get()
+    return context.run if context is not None else None
+
+
+def get_client() -> MTFlowClient | None:
+    """Returns the client associated with the active run, if any."""
+    context = _current_context.get()
+    return context.client if context is not None else None
 
 
 def start_run(
-    engine: BaseEngine,
-    project: str='',
+    project: str=MTFlowClient.DEFAULT_PROJECT_NAME,
+    name: str | None=None,
+    group: str | None=None,
     description: str='',
-    templates: list[str] | None = None,
-) -> BaseContext:
+    *,
+    client: MTFlowClient | None=None,
+    **trackio_kwargs: Any,
+) -> _RunContext:
     '''
     Args:
-        engine: pfund's engine object
-        project: project name
+        project: project name, default will be used if not provided
+        name: run name, default will be used if not provided
+        group: optional group for organizing related runs
         description: description of the run
-        templates: list of templates to run
+        client: client this run belongs to; a new client is created if omitted
     '''
-    global _context
-    env = Environment[engine.env.upper()]
-    if env == Environment.BACKTEST:
-        from pfund.engines.backtest_engine import BacktestEngine
-        from mtflow.contexts.backtest_context import BacktestContext
-        _context = BacktestContext(
-            engine=cast(BacktestEngine, engine), 
-            project=project, 
-            description=description, 
-            templates=templates, 
+    if _current_context.get() is not None:
+        raise RuntimeError(
+            "A run is already active; end it before starting another"
         )
-    # TODO: add live context
-    # elif env == Environment.LIVE:
-    #     from mtflow.contexts.live_context import LiveContext
-    #     _context = LiveContext(engine=engine)
-    else:
-        raise ValueError(f"Invalid environment: {env}")
-    _context.start()
-    return _context
+
+    client = client or MTFlowClient()
+    run = client.start_run(
+        project=project,
+        name=name,
+        group=group,
+        description=description,
+        **trackio_kwargs,
+    )
+    context = _CurrentContext(client=client, run=run)
+    _current_context.set(context)
+    return _RunContext(context)
 
 
-def log_metrics(metrics: dict[str, Any]):
-    ctx = get_context()
-    ctx.log_metrics(metrics)
+def end_run(status: RunStatus | str = RunStatus.COMPLETED) -> None:
+    """Ends the active run and clears the fluent client/run pair."""
+    context = _current_context.get()
+    if context is None:
+        raise RuntimeError("No active run")
+
+    try:
+        context.client.end_run(context.run.id, status=status)
+    finally:
+        _current_context.set(None)
+
+
+def log(metrics: dict[str, Any], step: int | None = None) -> None:
+    """Logs metrics to the active run.
+
+    Args:
+        metrics: dictionary of metrics to log
+        step: step number; if not provided, it is incremented automatically
+    """
+    context = _current_context.get()
+    if context is None:
+        raise RuntimeError("No active run")
+
+    context.client.log(context.run.id, metrics, step=step)
 
 
 def __getattr__(name: str):
+    if name == "__version__":
+        from importlib.metadata import version
+
+        return version("mtflow")
     raise AttributeError(f"module '{__name__}' has no attribute '{name}'")
 
 
-__version__ = version("mtflow")
-__all__ = [
+__all__ = (  # noqa: RUF022
     '__version__',
-    'get_config',
     'configure',
     'configure_logging',
+    'get_config',
+    'log',
+    'get_client',
+    'MTFlowClient',
+    'get_run',
     'start_run',
-    'get_context',
-    'log_metrics',
-    'get_history',
-    'get_ws_client',
-]
-
+    "end_run",
+)
 
 def __dir__():
     return sorted(__all__)

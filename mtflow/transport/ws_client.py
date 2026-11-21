@@ -9,7 +9,6 @@ if TYPE_CHECKING:
 
 import asyncio
 import logging
-import os
 import time
 
 from websockets.asyncio.client import ClientConnection as WebSocket
@@ -32,14 +31,15 @@ class WebSocketClient:
 
     def __init__(
         self,
+        server_url: str,
         name: str = "ws_client",
-        url: str = "",
         callback: Callable[[dict[str, Any]], Any | Awaitable[Any]] | None = None,
     ):
         '''
         Args:
+            server_url: base url of the mtflow server, e.g. "http://localhost:8000".
+                The websocket endpoint is derived from it, see _derive_ws_url().
             name: name of the client
-            url: url of the server to connect to, if not provided, will use the default url
             callback: callback function to call when a message is received
         '''
         from msgspec import json
@@ -47,7 +47,7 @@ class WebSocketClient:
         self.name = name
         self.logger = logging.getLogger("mtflow")
         self.ws: WebSocket | None = None
-        self.url: str = url or self._get_default_url()
+        self.url: str = self._derive_ws_url(server_url)
         self._callback: Callable[[dict[str, Any]], Any | Awaitable[Any]] | None = callback
         self._encoder = json.Encoder()
         self._decoder = json.Decoder()
@@ -65,7 +65,7 @@ class WebSocketClient:
         Async context manager entry. Enables `async with` syntax.
 
         Usage:
-            async with WebSocketClient() as client:
+            async with WebSocketClient(server_url) as client:
                 await client.send(data)
             # auto-disconnects when exiting the block
         """
@@ -105,21 +105,35 @@ class WebSocketClient:
             raise StopAsyncIteration
         return data
 
+    @staticmethod
+    def _derive_ws_url(server_url: str) -> str:
+        '''Derives the websocket endpoint url from the mtflow server's base url.
+
+        The server (a litestar app) serves both http and websocket on the same
+        host/port, so config stores a single http:// base url and each transport
+        derives what it needs from it.
+
+        Args:
+            server_url: base url of the mtflow server, e.g. "http://localhost:8000"
+        Returns:
+            the websocket endpoint, e.g. "ws://localhost:8000/v1"
+        '''
+        from mtflow.transport.const import API_VERSION
+        if not server_url:
+            raise ValueError('server_url is empty, cannot derive a websocket url')
+        url = server_url.rstrip('/')
+        if url.startswith('https://'):
+            url = 'wss://' + url[len('https://'):]
+        elif url.startswith('http://'):
+            url = 'ws://' + url[len('http://'):]
+        elif not url.startswith(('ws://', 'wss://')):
+            raise ValueError(f'{server_url=} must start with http:// or https://')
+        return f'{url}/{API_VERSION}'
+
     def _get_msg_queue(self) -> asyncio.Queue:
         if self._msg_queue is None:
             self._msg_queue = asyncio.Queue(maxsize=self.MSG_QUEUE_MAXSIZE)
         return self._msg_queue
-
-    def _get_default_url(self) -> str:
-        from mtflow.transport.app import VERSION as ws_server_version
-
-        host = os.getenv("MTFLOW_SERVER_HOST", "localhost")
-        port = os.getenv("MTFLOW_SERVER_PORT", "8000")
-        scheme = "ws://" if host in ["localhost", "127.0.0.1"] else "wss://"
-        url = f"{scheme}{host}:{port}"
-        if not url.endswith(f"/{ws_server_version}"):
-            url = f"{url}/{ws_server_version}"
-        return url
 
     @property
     def is_connected(self) -> bool:

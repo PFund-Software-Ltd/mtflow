@@ -7,7 +7,7 @@ authors = [
     { name="Stephen Yau", email="softwareentrepreneer+mtflow@gmail.com" }
 ]
 readme = "README.md"
-keywords = []
+keywords = ["tracking", "tracing", "monitoring", "evaluation", "observability", "tradingops", "trading-lifecycle"]
 classifiers = [
     "Operating System :: OS Independent",
     "Intended Audience :: Developers",
@@ -17,54 +17,58 @@ classifiers = [
     "Topic :: Office/Business :: Financial",
     "Topic :: Office/Business :: Financial :: Investment",
     "Topic :: Software Development :: Libraries",
-    "Programming Language :: Python :: 3.11",
-    "Programming Language :: Python :: 3.12",
+    "Typing :: Typed",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Programming Language :: Python :: 3.15",
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [
-    "pfund>=0.0.2",
-    "litestar[standard]>=2.21.0",
-    "websockets>=16.0.0",
-    "psutil>=7.2.2",
-    "apscheduler>=3.11.2",
-    "joblib>=1.5.3",
-    "gitpython>=3.1.46",
+    "pfeed>=0.0.24",
+    "litestar[standard]>=3.0.0b0",  # TEMP: use main branch before v3 release
+    "trackio[cpu,gpu]>=0.45.1",
+    "optuna>=5.1.0",
+    "optuna-dashboard>=0.21.0",
 ]
 
 [project.optional-dependencies]
+# botorch = [
+#     "optuna-integration>=4.9.0",
+#     "botorch>=0.18.1",
+# ]
+# telemetry = [...]
 # telegram = ["python-telegram-bot>=22.3.0"]
+
+
+[dependency-groups]
+dev = [
+    "afterpython[marimo]>=0.5.3",
+]
 
 [project.scripts]
 mtflow = "mtflow.__main__:run_cli"
 
-[project.entry-points."pfund_shell.commands"]
-mtflow = "mtflow.cli:mtflow_group"
+# [project.entry-points."pfund_shell.commands"]
+# mtflow = "mtflow.cli:mtflow_group"
 
 [project.urls]
-homepage = "https://pfund.ai"
+homepage = "https://mtflow.pfund.ai"
 repository = "https://github.com/PFund-Software-Ltd/mtflow"
-documentation = "https://mtflow-docs.pfund.ai"
+documentation = "https://mtflow.pfund.ai/doc"
 
 [build-system]
-requires = ["uv_build>=0.11.2,<0.12.0"]
+requires = ["uv_build>=0.13.9,<0.14.0"]
 build-backend = "uv_build"
 
-[tool.pyright]
-# typeCheckingMode = "basic"
-reportAny = false
-reportExplicitAny = false
-reportIncompatibleMethodOverride = false
-reportUnreachable = false
-reportRedeclaration = false
-reportImportCycles = false
-reportPrivateUsage = false
-reportUnusedCallResult = false
-reportImplicitOverride = false
-reportMissingTypeStubs = false
-reportUnannotatedClassAttribute = false
-reportUnnecessaryIsInstance = false
+[tool.uv]
+# FIXME: set it back to "14 days" when the package is stable
+exclude-newer = "0 days"
+exclude-newer-package = { uv_build = false, pfeed = false, pfund-blocks = false, pfund-kit = false }
 
 [tool.uv.build-backend]
 module-name = "mtflow"
 module-root = ""
+
+# TEMP: use main branch before v3 release
+[tool.uv.sources]
+litestar = { git = "https://github.com/litestar-org/litestar.git", branch = "main" }

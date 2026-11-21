@@ -2,89 +2,72 @@
 authors = ["softwareentrepreneer <softwareentrepreneer+mtflow@gmail.com>"]
 channels = ["conda-forge"]
 name = "mtflow"
-platforms = ["osx-arm64", "linux-64"]
-# updating this needs to also update the version in the ci.yml and templates/ci-workflow-template.yml files
-requires-pixi = ">=0.66.0"  # command: pixi workspace requires-pixi set ">=0.66.0"
+platforms = ["osx-arm64", "linux-aarch64", "linux-64", "win-64"]
+# NOTE: should match with setup-pixi in ci.yml
+requires-pixi = ">=0.84.1"
+# FIXME: set it back to "14 days" when the package is stable
+exclude-newer = "0d"
+
+[workspace.pypi-exclude-newer]
+exemptions = { afterpython = "*", uv_build = "*", pfeed = "*", pfund-blocks = "*", pfund-kit = "*" }
 
 [tasks]
 dev = "mtflow server run --reload --debug --web-concurrency 1"
 
 [tasks.test-all]
 depends-on = [
-  { task = "test", environment = "py311" },
-  { task = "test", environment = "py312" },
   { task = "test", environment = "py313" },
+  { task = "test", environment = "py314" },
+  { task = "test", environment = "py315" },
 ]
 
+[environments]
+default = ["py313", "dev", "test", "optional"]
+py313 = ["py313", "test", "optional"]
+py314 = ["py314", "test", "optional"]
+py315 = ["py315", "test", "optional"]
+
+# links .venv -> .pixi/envs/default on activation, so that ty and afterpython's hooks
+# (which look for the project environment in .venv/) use pixi's default environment,
+# also in git GUIs where no pixi environment is active. See scripts/link-venv.sh
+[target.unix.activation]
+scripts = ["scripts/link-venv.sh"]
+
 [dependencies]
-python = ">=3.11.14"
-uv = ">=0.11.2"
-gh = ">=2.87.2"
 
 [pypi-dependencies]
-# pfund = ">=0.0.2"
-# TEMP
-pfund = { path = "../pfund", editable = true }
-litestar = { version = ">=2.21.0", extras = ["standard"] }
-websockets = ">=16.0.0"
-psutil = ">=7.2.2"
-apscheduler = ">=3.11.2"
-joblib = ">=1.5.3"
-gitpython = ">=3.1.46"
-
-[environments]
-default = ["py311", "dev", "optional"]
-py311 = ["py311", "test", "optional"]
-py312 = ["py312", "test", "optional"]
-py313 = ["py313", "test", "optional"]
+pfeed = ">=0.0.24"
+# TEMP: use main branch before v3 release
+litestar = { git = "https://github.com/litestar-org/litestar.git", branch = "main", extras = ["standard"] }
+trackio = { version = ">=0.45.1", extras = ["cpu", "gpu"] }
+optuna = ">=5.1.0"
+optuna-dashboard = ">=0.21.0"
 
 [feature.optional.pypi-dependencies]
-
-[feature.optional.dependencies]
-ta-lib = ">=0.6.4"
-# Installing ta-lib as a non‑PyPI dependency can cause pixi to pin the latest numpy, 
-# which may not satisfy other PyPI constraints (e.g., numba). Lower numpy version to workaround this.
-numpy = "<2.4.0"  
+# optuna-integration = ">=4.9.0"
+# botorch = ">=0.18.1"
 
 [feature.dev.pypi-dependencies]
-afterpython = ">=0.2.1"
-basedpyright = ">=1.38.1"
-pfund = { path = "../pfund", editable = true, extras = ['ibkr', 'ta-lib'] }
-pfeed = { path = "../pfeed", editable = true, extras = ['hf', "duckdb", 'lancedb', 'prefect', 'yfinance'] }
-pfolio = { path = "../pfolio", editable = true }
-pfund-plot = { path = "../pfund-plot", editable = true, extras = ['marimo', 'jupyter'] }
-torch = ">=2.10.0"
-scikit-learn = ">=1.8.0"
-mlflow = ">=3.10.1"
-trackio = ">=0.19.0"
-optuna = ">=4.8.0"
-optuna-dashboard = ">=0.20.0"
-langfuse = ">=3.14.5"
-deepeval = ">=3.8.6"
-unitycatalog-ai = ">=0.3.2"
-unitycatalog-client = ">=0.3.1"
-
-[pypi-options.dependency-overrides]
 mtflow = { path = ".", editable = true }
+afterpython = { version = ">=0.5.3", extras = ["marimo"] }
 # TEMP
-pfund = { path = "../pfund", editable = true, extras = ['ibkr', 'ta-lib']}
-pfeed = { path = "../pfeed", editable = true, extras = ['hf', "duckdb", 'lancedb', 'prefect', 'yfinance'] }
-pfolio = { path = "../pfolio", editable = true }
-pfund-plot = { path = "../pfund-plot", editable = true, extras = ['marimo', 'jupyter']}
-pfund-kit = { path = "../pfund-kit", editable = true }
+pfund = { path = "../pfund", editable = true, extras = ['sklearn'] }
+pfeed = { path = "../pfeed", editable = true }
+mlflow = ">=3.18.0"
 
 [feature.test.pypi-dependencies]
-pytest = ">=9.0.2"
-pytest-cov = ">=7.0.0"
-pytest-mock = ">=3.15.1"
+mtflow = { path = ".", editable = true }
+pytest = ">=9.2.0"
+pytest-cov = ">=7.1.0"
+pytest-mock = ">=3.16.0"
 pytest-xdist = ">=3.8.0"
 [feature.test.tasks]
 
-[feature.py311.dependencies]
-python = "3.11.*"
-
-[feature.py312.dependencies]
-python = "3.12.*"
-
 [feature.py313.dependencies]
 python = "3.13.*"
+
+[feature.py314.dependencies]
+python = "3.14.*"
+
+[feature.py315.dependencies]
+python = "3.15.*"

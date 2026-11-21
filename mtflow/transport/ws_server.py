@@ -4,19 +4,22 @@ if TYPE_CHECKING:
     from litestar.channels import ChannelsPlugin, Subscriber
     from mtflow.enums.event import EventStruct, FullChannelName
     ClientId: TypeAlias = str
-    WebSocketId: TypeAlias = str
+    WebSocketId: TypeAlias = int
     class DataDict(TypedDict):
         event: Event
-        data: dict
+        data: dict[str, Any]
 
 import time
 import asyncio
 import logging
 
 from msgspec import json, convert, DecodeError, EncodeError
-from litestar import WebSocket
+from litestar import WebSocket as LitestarWebSocket
 
 from mtflow.enums.event import Event
+
+
+WebSocket: TypeAlias = LitestarWebSocket[Any, Any, Any]
 
 
 class WebSocketServer:
@@ -30,12 +33,12 @@ class WebSocketServer:
         self._subscriptions: dict[ClientId, list[FullChannelName]] = {}
         self._encoder = json.Encoder()
         self._decoder = json.Decoder()
-        self._forward_tasks: dict[ClientId, asyncio.Task] = {}
-        
+        self._forward_tasks: dict[ClientId, asyncio.Task[None]] = {}
+
     async def start(self):
         """Start background tasks"""
         pass
-        
+
     async def stop(self):
         """Cleanup all tasks"""
         # Cancel all forward tasks
@@ -46,7 +49,7 @@ class WebSocketServer:
             except asyncio.CancelledError:
                 pass
         self._forward_tasks.clear()
-    
+
     async def on_connected(self, ws: WebSocket):
         '''on client connected'''
         await ws.accept()
@@ -61,7 +64,7 @@ class WebSocketServer:
         if ws.connection_state != 'disconnect':
             await self._send(ws, {'event': Event.disconnected, 'data': {'ts': time.time()}})
             await ws.close()
-    
+
     def _add_websocket(self, ws: WebSocket):
         if ws in self._websockets:
             raise ValueError(f'ws {ws} already in server')
@@ -69,14 +72,14 @@ class WebSocketServer:
         client_id = f"client_{len(self._websockets)}"
         self._client_ids[id(ws)] = client_id
         self._logger.debug(f'added ws {client_id}')
-    
+
     def _remove_websocket(self, ws: WebSocket):
         if ws not in self._websockets:
             raise ValueError(f'ws {ws} not in server')
         self._websockets.remove(ws)
         client_id = self._client_ids.pop(id(ws), None)
         self._logger.debug(f'removed ws {client_id}')
-    
+
     def _get_client_id(self, ws: WebSocket) -> ClientId:
         client_id = self._client_ids.get(id(ws), None)
         if not client_id:
@@ -96,12 +99,12 @@ class WebSocketServer:
         # Spawn forward task
         self._forward_tasks[client_id] = asyncio.create_task(self._forward_data(ws, subscriber))
         return subscriber
-    
+
     async def _unsubscribe(self, ws: WebSocket, channels: list[str] | None = None):
         client_id = self._get_client_id(ws)
         if client_id not in self._subscribers:
             return
-        
+
         existing_channels = self._subscriptions.get(client_id, [])
         remove_channels = channels or existing_channels
         if not remove_channels:
@@ -136,12 +139,12 @@ class WebSocketServer:
             self._logger.exception(f'error encoding {data} to {client_id}:')
         except Exception:
             self._logger.exception(f'error sending {data} to {client_id}:')
-        
+
     async def recv(self, ws: WebSocket) -> EventStruct | None:
         client_id = self._get_client_id(ws)
         try:
             data_bytes: bytes = await ws.receive_bytes()
-            
+
             data: DataDict | Any = self._decoder.decode(data_bytes)
             self._logger.debug(f'received {data} from {client_id}')
 
@@ -160,7 +163,7 @@ class WebSocketServer:
                 case Event.subscribe:
                     channels = data_struct.data.channels
                     await self._subscribe(ws, channels)
-                    # send message to client to indicate subscribe success 
+                    # send message to client to indicate subscribe success
                     await self._send(ws, {'event': Event.subscribe, 'data': {'channels': channels, 'ts': time.time()}})
                 case Event.unsubscribe:
                     channels = data_struct.data.channels
@@ -172,7 +175,7 @@ class WebSocketServer:
                     self._channels_plugin.publish(data_bytes, channels=data_struct.data.channel)
                 case _:
                     self._logger.error(f'Unknown event {data_struct} from {client_id}')
- 
+
             return data_struct
         # NOTE: do NOT catch all errors here, let it propagate up to handler so the while true loop in app.py handler() can exit
         except DecodeError:
