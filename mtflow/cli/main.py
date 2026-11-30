@@ -18,5 +18,5 @@ mtflow_group.add_command(docker_compose, name='compose')
 mtflow_group.add_command(remove)
 mtflow_group.add_command(remove, name='rm')
 mtflow_group.add_command(server)
-# TODO: add api doc, in localhost:8000/schema
+# TODO: add api doc, in localhost:8760/schema
 # mtflow_group.add_command(doc)

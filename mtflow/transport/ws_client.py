@@ -37,7 +37,7 @@ class WebSocketClient:
     ):
         '''
         Args:
-            server_url: base url of the mtflow server, e.g. "http://localhost:8000".
+            server_url: base url of the mtflow server, e.g. "http://localhost:8760".
                 The websocket endpoint is derived from it, see _derive_ws_url().
             name: name of the client
             callback: callback function to call when a message is received
@@ -114,9 +114,9 @@ class WebSocketClient:
         derives what it needs from it.
 
         Args:
-            server_url: base url of the mtflow server, e.g. "http://localhost:8000"
+            server_url: base url of the mtflow server, e.g. "http://localhost:8760"
         Returns:
-            the websocket endpoint, e.g. "ws://localhost:8000/v1"
+            the websocket endpoint, e.g. "ws://localhost:8760/v1"
         '''
         from mtflow.transport.const import API_VERSION
         if not server_url:

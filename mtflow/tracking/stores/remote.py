@@ -11,9 +11,9 @@ from threading import Thread
 from msgspec import json
 from httpx2 import Client, Response
 
-from mtflow.tracking.schemas import MetricEntry
 from mtflow.tracking.run import MTFlowRun
-from mtflow.tracking.schemas import CreateRunRequest
+# TODO: stale, rewrite the remote store against BaseTrackingStore's run API
+from mtflow._pfeed_source.schemas_DEPRECATED import CreateRunRequest, MetricEntry
 from mtflow.tracking.stores.base import BaseTrackingStore
 from mtflow.transport.const import API_VERSION
 

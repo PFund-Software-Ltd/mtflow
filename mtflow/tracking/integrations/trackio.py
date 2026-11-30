@@ -1,56 +1,60 @@
 from __future__ import annotations
+
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from trackio.run import Run as TrackioRun
+
     from mtflow.tracking.run import MTFlowRun
 
 import os
 from contextvars import Context
 
 
-def _configure_trackio_dir(run: MTFlowRun) -> None:
+def _configure_trackio_dir(run: MTFlowRun) -> Path:
+    '''Sets TRACKIO_DIR to the run's project path and returns that path.'''
     from mtflow import get_config
 
-    # FIXME: use create_run_path()? now inside PFundBaseDataModel
+    # matches pfund's storage layout: <data_path>/runs/{ENV}/{project}/
+    project_path = get_config().data_path / "runs" / str(run.env) / run.project
+    os.environ.setdefault("TRACKIO_DIR", str(project_path))
+    return project_path
 
-    # placeholders only, won't be used
-    project_name = ''
-    run_name = ''
-    assert run.env is not None
-    run_path = (
-        get_config().data_path /
-        "runs" /
-        f"env={run.env}" /
-        project_name.lower() /
-        run_name.lower()
-    )
-    trackio_dir = run_path.parent.parent
-    os.environ.setdefault("TRACKIO_DIR", str(trackio_dir))
+
+def _assert_trackio_dir(run: MTFlowRun, project_path: Path) -> None:
+    '''Raises if Trackio's TRACKIO_DIR is not the run's project path.
+
+    Trackio reads TRACKIO_DIR once at import and never again, so the first run
+    (or any earlier `import trackio`) locks env and project for the process.
+    '''
+    from trackio.utils import TRACKIO_DIR
+
+    if TRACKIO_DIR != project_path:
+        raise RuntimeError(
+            f'Trackio is locked to {TRACKIO_DIR!s} for this process, '
+            f'cannot track run (env={run.env}, project={run.project!r}) in {project_path!s}; '
+            'Trackio runs in one process must share the same env and project'
+        )
 
 
 def init_trackio_run(run: MTFlowRun, **trackio_kwargs: Any) -> TrackioRun:
-    _configure_trackio_dir(run)
+    project_path = _configure_trackio_dir(run)
 
     import trackio  # NOTE: Must remain after TRACKIO_DIR is configured.
 
-    trackio_kwargs.pop('project', None)
-    trackio_kwargs.pop('name', None)
-    trackio_kwargs.pop('group', None)
-    server_url = (
-        trackio_kwargs.pop('server_url', None)
-        or os.getenv('TRACKIO_SERVER_URL', '')
-        or None
-    )
-    # Isolate Trackio's current_run ContextVar so initializing this run does
-    # not finish another active Trackio run; we retain the returned run handle.
-    # NOTE: Do not use Trackio's fluent trackio.xxx APIs; operate on the
-    # stored Trackio run handle so the intended run is always explicit.
+    _assert_trackio_dir(run, project_path)
+
+    # A fresh Context isolates Trackio's current_run ContextVar, so this init
+    # doesn't finish another active Trackio run.
+    # NOTE: never use Trackio's fluent trackio.xxx APIs, always go through the
+    # returned run handle so the target run is explicit.
+    # server_url, if not given, falls back to TRACKIO_SERVER_URL inside trackio.init
     return Context().run(
         trackio.init,
         project=run.project,
         name=run.name,
         group=run.group,
-        server_url=server_url,
         **trackio_kwargs,
     )

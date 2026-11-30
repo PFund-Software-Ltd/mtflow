@@ -34,10 +34,9 @@ from litestar.status_codes import HTTP_201_CREATED
 # from redis.asyncio.client import Redis
 # from litestar.channels.backends.redis import RedisChannelsPubSubBackend
 from mtflow.config import get_logging_config, setup_logging
-from mtflow.enums import Database
 from mtflow.tracking.run import MTFlowRun
-from mtflow.tracking.schemas import CreateRunRequest
-from mtflow.tracking.stores import create_tracking_store
+# TODO: stale, rewrite the run endpoints against BaseTrackingStore's run API
+from mtflow._pfeed_source.schemas_DEPRECATED import CreateRunRequest
 from mtflow.transport.const import API_VERSION
 from mtflow.transport.ws_server import WebSocketServer
 

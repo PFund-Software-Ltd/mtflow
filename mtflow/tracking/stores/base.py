@@ -1,30 +1,64 @@
 from __future__ import annotations
-from typing import TYPE_CHECKING
+
+from typing import TYPE_CHECKING, Any, ClassVar
+
 if TYPE_CHECKING:
     from pfund_blocks.enums.env import Environment
-    from mtflow.tracking.run import MTFlowRun
 
-import datetime
+    from mtflow.tracking.run import MTFlowRun
+    from mtflow.typing import RunId
 
 from abc import ABC, abstractmethod
 
+from mtflow.enums import RunStatus
+
 
 class BaseTrackingStore(ABC):
+    DEFAULT_PROJECT_NAME: ClassVar[str] = 'default_project'
+    DEFAULT_DB_FILENAME: ClassVar[str] = 'mtflow.db'
+
+    _runs: dict[RunId, MTFlowRun]
+
     @abstractmethod
-    def create_run(
+    def start_run(
         self,
         *,
-        run_id: str,
-        env: Environment,
-        project: str,
+        env: Environment | str,
+        project: str = DEFAULT_PROJECT_NAME,
         name: str | None = None,
         group: str | None = None,
         description: str = '',
-        start_time: datetime.datetime,
+        **trackio_kwargs: Any,
     ) -> MTFlowRun:
-        '''Persist a new run and return it with `name` assigned.
+        '''Creates a RUNNING run, also initializes a Trackio run if trackio_kwargs are given.'''
+        ...
 
-        run_id is client-minted (uuid4), so a retried call is idempotent.
-        name, when None, is allocated by the store: the next free run_NNN
-        within (env, project), in the same transaction as the insert.
-        '''
+    def get_run(self, run_id: str) -> MTFlowRun:
+        if run_id not in self._runs:
+            raise KeyError(f'run {run_id!r} not found')
+        return self._runs[run_id]
+
+    @abstractmethod
+    def end_run(
+        self,
+        *,
+        run_id: str,
+        status: RunStatus | str = RunStatus.COMPLETED,
+    ) -> None:
+        '''Ends a run with a finished status, COMPLETED by default.'''
+        ...
+
+    @abstractmethod
+    def log(
+        self,
+        *,
+        run_id: str,
+        metrics: dict[str, Any],
+        step: int | None = None,
+    ) -> None:
+        '''Logs metrics to a RUNNING run, step is auto-incremented if not given.'''
+        ...
+
+    def close(self) -> None:
+        '''Releases the store's resources, e.g. connections, no-op by default.'''
+        return None

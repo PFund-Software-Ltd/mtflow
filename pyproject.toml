@@ -49,8 +49,8 @@ dev = [
 [project.scripts]
 mtflow = "mtflow.__main__:run_cli"
 
-# [project.entry-points."pfund_shell.commands"]
-# mtflow = "mtflow.cli:mtflow_group"
+[project.entry-points."pfund_shell.commands"]
+mtflow = "mtflow.cli:mtflow_group"
 
 [project.entry-points."pfeed.sources"]
 mtflow = "mtflow._pfeed_source:MTFlow"

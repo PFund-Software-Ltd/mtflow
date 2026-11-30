@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, override
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from mtflow._pfeed_source.source import MTFlow  # noqa: F401, used as a string forward reference in the class bases
+    from mtflow._pfeed_source.source import MTFlow
 
 from pfeed.base.feed import BaseFeed
 from pfeed.base.requests.base_request import BaseRequest

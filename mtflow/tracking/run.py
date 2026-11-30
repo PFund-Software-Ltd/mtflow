@@ -1,13 +1,12 @@
 from __future__ import annotations
 
 import uuid
-import datetime
 
-from pydantic import BaseModel, Field
 from pfund_blocks.enums.env import Environment
+from pfund_kit.utils.temporal import get_utc_now
+from pydantic import AwareDatetime, BaseModel, Field
 
-from mtflow.enums import RunStatus
-
+from mtflow.enums import EndStatus, RunStatus
 
 ADJECTIVES = [
     "buoyant", "vigilant", "covered", "leveraged", "liquid", "volatile", "golden", "compounding",
@@ -33,27 +32,18 @@ NOUNS = [
 
 
 class MTFlowRun(BaseModel):
-    start_time: datetime.datetime = Field(default_factory=lambda: datetime.datetime.now(tz=datetime.timezone.utc))
-    end_time: datetime.datetime | None = None
-    env: Environment | None = Field(default=None)
+    start_time: AwareDatetime = Field(default_factory=get_utc_now)
+    end_time: AwareDatetime | None = None
+    env: Environment
     id: str = Field(
         default_factory=lambda: uuid.uuid4().hex,
         description='globally unique, opaque handle for this run',
     )
     project: str
-    name: str | None = Field(default=None, description='name of the run, if not assigned, use derived number to create one, e.g. run_001')
+    name: str = Field(description='name of the run, e.g. run_001')
     group: str | None = Field(default=None)
     description: str = Field(default='', description='description of the run')
-    status: RunStatus = Field(default=RunStatus.PENDING)
-    step: int | None = Field(
-        default=None,
-        description='latest metric step logged for this run; None means no metrics have been logged',
-    )
-
-    def set_env(self, env: Environment | str) -> None:
-        if self.env is not None:
-            raise RuntimeError(f'env is already set to {self.env}')
-        self.env = Environment[env.upper()]
+    status: RunStatus = Field(default=RunStatus.RUNNING)
 
     @staticmethod
     def _generate_display_name(run_num: int) -> str:
@@ -73,15 +63,16 @@ class MTFlowRun(BaseModel):
         noun = NOUNS[(run_num // len(ADJECTIVES)) % len(NOUNS)]
         return f"{adjective}-{noun}-{run_num}"
 
-    def set_status(self, status: RunStatus | str):
-        self.status = RunStatus[status.upper()]
+    def end(self, status: RunStatus | str = RunStatus.COMPLETED) -> None:
+        if self.status.is_finished():
+            raise ValueError(f"{self} is already finished")
+        status = RunStatus(status.upper())
+        if status not in EndStatus:
+            raise ValueError(
+                f"{status} is not an end status, use one of {[str(s) for s in EndStatus]}"
+            )
+        self.status = RunStatus(status.upper())
+        self.end_time = get_utc_now()
 
-    def set_end_time(self, end_time: datetime.datetime):
-        self.end_time = end_time
-
-    def increment_step(self, step: int | None = None) -> int:
-        if step is None:
-            step = 0 if self.step is None else self.step + 1
-        if self.step is None or step > self.step:
-            self.step = step
-        return step
+    def __str__(self) -> str:
+        return f"Run '{self.name}' (project={self.project}, env={self.env}, status={self.status})"

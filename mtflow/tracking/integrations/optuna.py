@@ -29,7 +29,7 @@ def _resolve_optuna_database_uri() -> str | None:
     '''
     import mtflow
 
-    run = mtflow.get_run()
+    run = mtflow.active_run()
     if run is None:
         _logger.debug('no active mtflow run, leaving optuna storage in memory')
         return None

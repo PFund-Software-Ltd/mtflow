@@ -10,9 +10,12 @@ if TYPE_CHECKING:
 from contextvars import ContextVar
 from dataclasses import dataclass
 
+from pfund_blocks.enums.env import Environment
+
 from mtflow.client import MTFlowClient
 from mtflow.config import configure, configure_logging, get_config
 from mtflow.enums import RunStatus
+from mtflow.tracking.stores.base import BaseTrackingStore
 
 
 @dataclass(frozen=True)
@@ -63,25 +66,25 @@ class _RunContext:
         return False
 
 
-def get_run() -> MTFlowRun | None:
-    """Returns the active run, if any."""
+def active_run() -> MTFlowRun | None:
+    """Returns the run started by mtflow.start_run(), if any. Runs from client.start_run() are never returned here."""
     context = _current_context.get()
     return context.run if context is not None else None
 
 
-def get_client() -> MTFlowClient | None:
-    """Returns the client associated with the active run, if any."""
+def active_client() -> MTFlowClient | None:
+    """Returns the client of the run started by mtflow.start_run(), if any."""
     context = _current_context.get()
     return context.client if context is not None else None
 
 
 def start_run(
-    project: str=MTFlowClient.DEFAULT_PROJECT_NAME,
+    *,
+    env: Environment | str,
+    project: str=BaseTrackingStore.DEFAULT_PROJECT_NAME,
     name: str | None=None,
     group: str | None=None,
     description: str='',
-    *,
-    client: MTFlowClient | None=None,
     **trackio_kwargs: Any,
 ) -> _RunContext:
     '''
@@ -97,7 +100,7 @@ def start_run(
             "A run is already active; end it before starting another"
         )
 
-    client = client or MTFlowClient()
+    client = MTFlowClient(env=env)
     run = client.start_run(
         project=project,
         name=name,
@@ -117,7 +120,8 @@ def end_run(status: RunStatus | str = RunStatus.COMPLETED) -> None:
         raise RuntimeError("No active run")
 
     try:
-        context.client.end_run(context.run.id, status=status)
+        client, run = context.client, context.run
+        client.end_run(run_id=run.id, status=status)
     finally:
         _current_context.set(None)
 
@@ -133,7 +137,7 @@ def log(metrics: dict[str, Any], step: int | None = None) -> None:
     if context is None:
         raise RuntimeError("No active run")
 
-    context.client.log(context.run.id, metrics, step=step)
+    context.client.tracking.log(run_id=context.run.id, metrics=metrics, step=step)
 
 
 def __getattr__(name: str):
@@ -150,9 +154,9 @@ __all__ = (  # noqa: RUF022
     'configure_logging',
     'get_config',
     'log',
-    'get_client',
+    'active_client',
     'MTFlowClient',
-    'get_run',
+    'active_run',
     'start_run',
     "end_run",
 )
