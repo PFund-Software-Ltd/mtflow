@@ -1,13 +1,11 @@
 from __future__ import annotations
-from typing import Any
 
 from pathlib import Path
+from typing import Any
 
 from pfund_blocks.enums.env import Environment
-
 from pfund_kit import logging as kit_logging
 from pfund_kit.config import Configuration
-
 
 __all__ = [
     'configure',
@@ -55,16 +53,12 @@ def configure(
     log_path: str | None = None,
     cache_path: str | None = None,
     num_workers: int | None = None,
-    server_url: str | None = None,
     persist: bool = False,
 ) -> MTFlowConfig:
     '''
     Configures the global config object.
     Args:
         num_workers: Number of workers to use for the WS server, equivalent to --web-concurrency in litestar.
-        server_url: Base URL of the mtflow server, e.g. "http://localhost:8000".
-            Use the http:// scheme - the transports derive ws:// from it as needed.
-            If empty, mtflow runs locally without a server.
         persist: If True, the config will be saved to the config file.
     '''
     config = get_config()
@@ -105,16 +99,11 @@ class MTFlowConfig(Configuration):
 
     def _initialize_from_data(self):
         self.num_workers = int(self._data.get('num_workers', 1))
-        # NOTE: only the persisted value belongs here - MTFLOW_SERVER_URL is resolved
-        # by the client (arg > env > config), so an env value never gets saved back
-        # to the config file by configure(persist=True).
-        self.server_url: str = self._data.get('server_url', None)
 
     def to_dict(self) -> dict[str, Any]:
         return {
             **super().to_dict(),
             'num_workers': self.num_workers,
-            'server_url': self.server_url,
         }
 
     def prepare_docker_context(self):

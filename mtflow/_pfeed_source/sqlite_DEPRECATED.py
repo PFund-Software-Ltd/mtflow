@@ -3,8 +3,6 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from typing import ClassVar
 
-from mtflow.tracking._sql.base import TrackingSQL
-
 
 # FIXME: draft only
 class SQLiteTrackingSQL(TrackingSQL):
@@ -81,3 +79,46 @@ class SQLiteTrackingSQL(TrackingSQL):
     FROM runs
     WHERE id = ?
     """
+
+     def _migrate(self) -> None:
+         '''Bring the database up to self._sql.SCHEMA_VERSION.
+
+         Creating the schema is just migrating from version 0, so a fresh file
+         and an upgrade take the same path and there is one definition of the
+         tables rather than a CREATE that drifts from the ALTERs.
+
+         Deliberately not CREATE TABLE IF NOT EXISTS: that no-ops against a
+         database whose runs table exists but is a version behind, and the
+         mismatch only surfaces later as `no such column` from some query deep
+         in a call stack.
+         '''
+         sql = self._sql
+         target: int = sql.SCHEMA_VERSION
+         missing = [v for v in range(1, target + 1) if v not in sql.MIGRATIONS]
+         if missing:
+             raise RuntimeError(
+                 f'{sql.__name__} is missing migrations {missing} for schema '
+                 f'v{target}; every dialect must implement every version'
+             )
+
+         # One transaction over the whole upgrade: a migration that dies halfway
+         # must not leave the database at a version that no code understands.
+         with self._db.transaction() as conn:
+             conn.execute(sql.CREATE_SCHEMA_VERSION_TABLE)
+             row: tuple[int] | None = conn.execute(sql.SELECT_SCHEMA_VERSION).fetchone()
+             current: int = row[0] if row is not None else 0
+             if current > target:
+                 raise RuntimeError(
+                     f'database {self._db.uri!r} is at schema v{current}, this '
+                     f'mtflow understands v{target}. upgrade mtflow, or point '
+                     f'database_uri at a different database.'
+                 )
+             if current == target:
+                 return
+             for version in range(current + 1, target + 1):
+                 for statement in sql.MIGRATIONS[version]:
+                     conn.execute(statement)
+             if row is None:
+                 conn.execute(sql.INSERT_SCHEMA_VERSION, (target,))
+             else:
+                 conn.execute(sql.UPDATE_SCHEMA_VERSION, (target,))

@@ -34,11 +34,13 @@ py315 = ["py315", "test", "optional"]
 scripts = ["scripts/link-venv.sh"]
 
 [dependencies]
+just = ">=1.59.0"
 
 [pypi-dependencies]
-pfeed = ">=0.0.24"
+pfeed = ">=0.0.25"
 # TEMP: use main branch before v3 release
 litestar = { git = "https://github.com/litestar-org/litestar.git", branch = "main", extras = ["standard"] }
+logfire = ">=6.0.1"
 trackio = { version = ">=0.45.1", extras = ["cpu", "gpu"] }
 optuna = ">=5.1.0"
 optuna-dashboard = ">=0.21.0"

@@ -24,8 +24,9 @@ classifiers = [
 ]
 requires-python = ">=3.13"
 dependencies = [
-    "pfeed>=0.0.24",
+    "pfeed>=0.0.25",
     "litestar[standard]>=3.0.0b0",  # TEMP: use main branch before v3 release
+    "logfire>=6.0.1",
     "trackio[cpu,gpu]>=0.45.1",
     "optuna>=5.1.0",
     "optuna-dashboard>=0.21.0",
@@ -50,6 +51,9 @@ mtflow = "mtflow.__main__:run_cli"
 
 # [project.entry-points."pfund_shell.commands"]
 # mtflow = "mtflow.cli:mtflow_group"
+
+[project.entry-points."pfeed.sources"]
+mtflow = "mtflow._pfeed_source:MTFlow"
 
 [project.urls]
 homepage = "https://mtflow.pfund.ai"
