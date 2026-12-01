@@ -106,6 +106,7 @@ class MTFlowClient:
         name: str | None = None,
         group: str | None = None,
         description: str = '',
+        metadata: dict[str, Any] | None = None,
         **trackio_kwargs: Any,
      ) -> MTFlowRun:
         '''Starts a RUNNING run, use it in a with block to end it on exit:
@@ -121,6 +122,7 @@ class MTFlowClient:
             name=name,
             group=group,
             description=description,
+            metadata=metadata,
             **trackio_kwargs,
         )
         run._client = self

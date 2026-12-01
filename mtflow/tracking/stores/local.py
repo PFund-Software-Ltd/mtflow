@@ -53,6 +53,7 @@ class LocalTrackingStore(BaseTrackingStore):
         name: str | None = None,
         group: str | None = None,
         description: str = '',
+        metadata: dict[str, Any] | None = None,
         **trackio_kwargs: Any,
     ) -> MTFlowRun:
         from mtflow.tracking.integrations.trackio import init_trackio_run
@@ -64,6 +65,7 @@ class LocalTrackingStore(BaseTrackingStore):
             name=name,
             group=group,
             description=description,
+            metadata=metadata,
         )
         # registered after it's recorded, so a run that failed to be recorded is never tracked;
         # a duplicate run id is rejected by the table's primary key

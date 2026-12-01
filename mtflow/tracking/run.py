@@ -40,6 +40,10 @@ class MTFlowRun(SqlDataModel):
     name: str = Field(description='name of the run, e.g. run_001')
     group: str | None = Field(default=None)
     description: str = Field(default='', description='description of the run')
+    metadata: dict[str, Any] = Field(
+        default_factory=dict,
+        description='extra data about the run, e.g. {"products": ["BTC_USDT_PERP"], "python_version": "3.13"}, recorded when the run starts',
+    )
     status: RunStatus = Field(default=RunStatus.RUNNING)
     start_time: AwareDatetime = Field(default_factory=get_utc_now)
     end_time: AwareDatetime | None = None

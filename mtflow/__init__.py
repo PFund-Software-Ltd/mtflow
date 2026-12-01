@@ -48,6 +48,7 @@ def start_run(
     name: str | None=None,
     group: str | None=None,
     description: str='',
+    metadata: dict[str, Any] | None=None,
     **trackio_kwargs: Any,
 ) -> MTFlowRun:
     '''Starts a run with the active client and makes it the active run, see MTFlowClient.start_run().
@@ -58,6 +59,7 @@ def start_run(
         name: run name, default will be used if not provided
         group: optional group for organizing related runs
         description: description of the run
+        metadata: extra data about the run, e.g. the data it ran on, recorded in mtflow.db, not sent to Trackio
     '''
     if active_run() is not None:
         raise RuntimeError(
@@ -70,6 +72,7 @@ def start_run(
         name=name,
         group=group,
         description=description,
+        metadata=metadata,
         **trackio_kwargs,
     )
     _active_run.set(run)

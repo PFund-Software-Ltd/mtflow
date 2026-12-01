@@ -66,6 +66,7 @@ class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
         name: str,
         group: str | None = None,
         description: str = '',
+        metadata: dict[str, Any] | None = None,
     ) -> MTFlowRun:
         '''Creates a RUNNING run, in memory only, see register_run() to also record it.'''
         return cls.DataModel(
@@ -74,6 +75,7 @@ class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
             name=name,
             group=group,
             description=description,
+            metadata=metadata or {},
         )
 
     # the tracking feed's data model is a run
@@ -87,6 +89,7 @@ class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
         name: str | None = None,
         group: str | None = None,
         description: str = '',
+        metadata: dict[str, Any] | None = None,
     ) -> MTFlowRun:
         '''Registers a new RUNNING run, eagerly: creates it (see create_run()) and records it.
 
@@ -101,7 +104,7 @@ class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
                 # validated as the run's env would be, the handler filters by it
                 name = handler.next_run_name(Environment(env), project, conn=conn)
             run = self.create_run(
-                env, project, name, group=group, description=description
+                env, project, name, group=group, description=description, metadata=metadata
             )
             handler.save_run(run, conn=conn)
         return run

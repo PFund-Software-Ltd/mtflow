@@ -28,6 +28,7 @@ class BaseTrackingStore(ABC):
         name: str | None = None,
         group: str | None = None,
         description: str = '',
+        metadata: dict[str, Any] | None = None,
         **trackio_kwargs: Any,
     ) -> MTFlowRun:
         '''Creates a RUNNING run, also initializes a Trackio run if trackio_kwargs are given.'''
