@@ -83,11 +83,12 @@ class LocalTrackingStore(BaseTrackingStore):
     ) -> None:
         run = self.get_run(run_id)
         run._end(status)  # validates status before Trackio is touched
-        self.feed.save_run(run)
         # NOTE: Trackio's atexit cleanup can't see runs created in an isolated
-        # Context, so they must be finished here or buffered metrics are lost.
+        # Context, so they must be finished here or buffered metrics are lost;
+        # finished before the run is saved, so a failed save doesn't lose them too
         if trackio_run := self._trackio_runs.pop(run_id, None):
             trackio_run.finish()
+        self.feed.save_run(run)
 
     def close(self) -> None:
         '''Ends runs that were never ended as CANCELLED, which also finishes their Trackio runs.'''
