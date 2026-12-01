@@ -133,6 +133,33 @@ class MTFlowClient:
         '''
         return self.tracking.read_runs(env=self._env, **where)
 
+    def show(
+        self,
+        project: str = BaseTrackingStore.DEFAULT_PROJECT_NAME,
+        *,
+        block_thread: bool | None = None,
+        open_browser: bool = True,
+        **show_kwargs: Any,
+    ) -> Any:
+        '''Launches Trackio's dashboard of the client's env's project, e.g. show(project='demo').
+
+        Args:
+            block_thread: if True, blocks until Ctrl+C, e.g. to browse finished runs;
+                False returns at once, e.g. to log while watching, the dashboard stops when the process exits;
+                None (Trackio's default) blocks, except in a notebook
+            open_browser: if True, opens the dashboard in a browser tab
+            show_kwargs: the other trackio.show() kwargs
+        '''
+        from mtflow.tracking.integrations.trackio import show_trackio
+
+        return show_trackio(
+            self._env,
+            project,
+            block_thread=block_thread,
+            open_browser=open_browser,
+            **show_kwargs,
+        )
+
     def end_run(
         self,
         *,

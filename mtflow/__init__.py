@@ -102,6 +102,23 @@ def read_runs(*, env: Environment | str, **where: Any) -> list[MTFlowRun]:
     return _get_client(env).read_runs(**where)
 
 
+def show(
+    *,
+    env: Environment | str,
+    project: str = BaseTrackingStore.DEFAULT_PROJECT_NAME,
+    block_thread: bool | None = None,
+    open_browser: bool = True,
+    **show_kwargs: Any,
+) -> Any:
+    """Launches Trackio's dashboard of the env's project, see MTFlowClient.show()."""
+    return _get_client(env).show(
+        project,
+        block_thread=block_thread,
+        open_browser=open_browser,
+        **show_kwargs,
+    )
+
+
 def __getattr__(name: str):
     if name == "__version__":
         from importlib.metadata import version
@@ -122,6 +139,7 @@ __all__ = (  # noqa: RUF022
     'start_run',
     "end_run",
     'read_runs',
+    'show',
 )
 
 def __dir__():

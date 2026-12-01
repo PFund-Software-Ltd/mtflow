@@ -17,28 +17,6 @@ from pydantic import AwareDatetime, Field, PrivateAttr
 
 from mtflow.enums import EndStatus, RunStatus
 
-ADJECTIVES = [
-    "buoyant", "vigilant", "covered", "leveraged", "liquid", "volatile", "golden", "compounding",
-    "long", "short", "hawkish", "dovish", "systematic", "convex", "tactical", "quant",
-    "momentum", "contrarian", "arbitraged", "diversified", "calculated", "frothy", "climbing", "surging",
-    "soaring", "steady", "resilient", "prudent", "shrewd", "nimble", "bold", "disciplined",
-    "thriving", "roaring", "ascending", "accretive", "lucrative", "robust", "agile", "decisive",
-    "opportunistic", "defensive", "aggressive", "cautious", "optimistic", "savvy", "astute", "scalable",
-    "parabolic", "exponential", "overbought", "oversold", "choppy", "notional", "fungible", "secured",
-    "discounted", "zealous", "dynamic", "relentless", "tenacious", "methodical", "frugal", "thrifty",
-]
-
-NOUNS = [
-    "bull", "bear", "ticker", "candle", "pip", "margin", "ledger", "vault",
-    "futures", "spread", "hedge", "yield", "rally", "breakout", "trader", "edge",
-    "portfolio", "position", "signal", "alpha", "basis", "carry", "strike", "lot",
-    "stack", "book", "desk", "floor", "wick", "trend", "moon", "whale",
-    "option", "swap", "bond", "equity", "dividend", "coupon", "pivot", "gap",
-    "order", "quote", "bid", "ask", "exchange", "broker", "fund", "asset",
-    "holding", "chart", "channel", "dip", "crash", "boom", "bubble", "tranche",
-    "maker", "slippage", "drawdown", "payout", "profit", "swing", "scalp", "treasury",
-]
-
 
 class MTFlowRun(SqlDataModel):
     '''A run, also its row in the runs table: every field is a column, in this order.
@@ -72,24 +50,6 @@ class MTFlowRun(SqlDataModel):
 
     # the client that started the run and ends it, set by MTFlowClient.start_run(); None for a run only in memory
     _client: MTFlowClient | None = PrivateAttr(default=None)
-
-    @staticmethod
-    def _generate_display_name(run_num: int) -> str:
-        """Map a run's number to a readable name like "buoyant-bull-0".
-
-        The (adjective, noun) pair walks the full ``len(ADJECTIVES) * len(NOUNS)``
-        grid before repeating; the trailing index keeps every name unique even past
-        that point. Uniqueness is the caller's responsibility: pass a per-experiment
-        monotonic index (e.g. the count of existing runs) and names never collide.
-
-        Returns:
-            A name of the form "<adjective>-<noun>-<index>".
-        """
-        if run_num < 0:
-            raise ValueError(f"run_num must be non-negative, got {run_num}")
-        adjective = ADJECTIVES[run_num % len(ADJECTIVES)]
-        noun = NOUNS[(run_num // len(ADJECTIVES)) % len(NOUNS)]
-        return f"{adjective}-{noun}-{run_num}"
 
     def end(self, status: RunStatus | str = RunStatus.COMPLETED) -> None:
         '''Ends the run through its client, which records it and finishes its Trackio run.'''
