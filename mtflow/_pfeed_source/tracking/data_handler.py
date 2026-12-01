@@ -52,7 +52,8 @@ class MTFlowRunDataHandler(SqlDataHandler):
             # filtered in Python, not with a dialect-specific pattern match (e.g. SQLite's GLOB) in SQL
             names = self._io.read(
                 MTFlowRun.table,
-                where={'env': env, 'project': project},
+                # NOTE: lowered as the stored project is, see MTFlowRun._lower_names()
+                where={'env': env, 'project': project.lower()},
                 columns=['name'],
                 conn=tx_conn,
             )['name']

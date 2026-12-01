@@ -13,7 +13,7 @@ from pfeed.base.sql_data_model import SqlDataModel
 from pfeed.io.sql_io import Index
 from pfund_blocks.enums.env import Environment
 from pfund_kit.utils.temporal import get_utc_now
-from pydantic import AwareDatetime, Field, PrivateAttr
+from pydantic import AwareDatetime, Field, PrivateAttr, field_validator
 
 from mtflow.enums import EndStatus, RunStatus
 
@@ -54,6 +54,11 @@ class MTFlowRun(SqlDataModel):
 
     # the client that started the run and ends it, set by MTFlowClient.start_run(); None for a run only in memory
     _client: MTFlowClient | None = PrivateAttr(default=None)
+
+    @field_validator('project', 'name', mode='before')
+    @classmethod
+    def _lower_names(cls, value: str) -> str:
+        return value.lower()
 
     def show(
         self,
