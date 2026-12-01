@@ -142,7 +142,7 @@ class LocalTrackingStore(BaseTrackingStore):
         run._show()
         # NOTE: mtflow has no dashboard of its own yet (see run._show()), so Trackio's is the dashboard,
         # which only has runs paired with a Trackio run; see show_trackio() for show_kwargs
-        # a running Trackio run is held in memory, a finished one (ended here or elsewhere) is looked up in trackio.db
+        # a running Trackio run is held in memory, a finished one (ended here or elsewhere) is looked up in its <project>.db
         if run_id not in self._trackio_runs and not has_trackio_run(run):
             raise RuntimeError(
                 f'{run} has no Trackio run to show, start it with Trackio kwargs, e.g. config={{...}}'

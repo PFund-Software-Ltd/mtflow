@@ -44,7 +44,7 @@ def _resolve_optuna_database_uri() -> str | None:
     # FIXME: use create_run_path()? now inside PFundBaseDataModel
 
     # NOTE: mirrors BaseEngine._create_run_path one level up: optuna.db is per env+project,
-    # a sibling of trackio.db and above run_name/, per the layout documented in pfeed's
+    # a sibling of Trackio's <project>.db and above run_name/, per the layout documented in pfeed's
     # PFundComponentDataHandler. One db holds every study, keyed by unique study_name.
     project_path = (
         Path(mtflow.get_config().data_path)

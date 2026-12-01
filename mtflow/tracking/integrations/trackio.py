@@ -13,11 +13,6 @@ if TYPE_CHECKING:
 import os
 from contextvars import Context
 
-# NOTE: Trackio names its db after the project (<project>.db) and lists projects by those file names;
-# TRACKIO_DIR is already per (env, project) (see _configure_trackio_dir()), so every Trackio project is
-# this fixed name and its db is always <data_path>/runs/{ENV}/{project}/trackio.db
-TRACKIO_PROJECT = 'trackio'
-
 
 def _configure_trackio_dir(env: Environment, project: str) -> Path:
     '''Sets TRACKIO_DIR to the (env, project)'s path and returns that path.'''
@@ -59,7 +54,7 @@ def init_trackio_run(run: MTFlowRun, **trackio_kwargs: Any) -> TrackioRun:
     # server_url, if not given, falls back to TRACKIO_SERVER_URL inside trackio.init
     return Context().run(
         trackio.init,
-        project=TRACKIO_PROJECT,
+        project=run.project,
         name=run.name,
         group=run.group,
         **trackio_kwargs,
@@ -67,7 +62,7 @@ def init_trackio_run(run: MTFlowRun, **trackio_kwargs: Any) -> TrackioRun:
 
 
 def has_trackio_run(run: MTFlowRun) -> bool:
-    '''Returns True if the run's paired Trackio run is recorded in its (env, project)'s trackio.db.'''
+    '''Returns True if the run's paired Trackio run is recorded in its (env, project)'s <project>.db.'''
     project_path = _configure_trackio_dir(run.env, run.project)
 
     # NOTE: Must remain after TRACKIO_DIR is configured.
@@ -75,7 +70,7 @@ def has_trackio_run(run: MTFlowRun) -> bool:
 
     _assert_trackio_dir(run.env, run.project, project_path)
     # a Trackio run is named after its mtflow run, see init_trackio_run()
-    return run.name in SQLiteStorage.get_runs(TRACKIO_PROJECT)
+    return run.name in SQLiteStorage.get_runs(run.project)
 
 
 def show_trackio(env: Environment, project: str, **show_kwargs: Any) -> Any:
@@ -85,4 +80,4 @@ def show_trackio(env: Environment, project: str, **show_kwargs: Any) -> Any:
     import trackio  # NOTE: Must remain after TRACKIO_DIR is configured.
 
     _assert_trackio_dir(env, project, project_path)
-    return trackio.show(project=TRACKIO_PROJECT, **show_kwargs)
+    return trackio.show(project=project, **show_kwargs)
