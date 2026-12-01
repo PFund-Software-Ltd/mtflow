@@ -2,4 +2,4 @@ from abc import ABC, abstractmethod
 
 
 class BaseTracingStore(ABC):
-    pass
+    DEFAULT_DB_FILENAME = 'mtflow.db'

@@ -3,12 +3,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from types import TracebackType
-
     from mtflow.tracking.run import MTFlowRun
 
 from contextvars import ContextVar
-from dataclasses import dataclass
 
 from pfund_blocks.enums.env import Environment
 
@@ -17,65 +14,22 @@ from mtflow.config import configure, configure_logging, get_config
 from mtflow.enums import RunStatus
 from mtflow.tracking.stores.base import BaseTrackingStore
 
-
-@dataclass(frozen=True)
-class _CurrentContext:
-    client: MTFlowClient
-    run: MTFlowRun
-
-
-_current_context: ContextVar[_CurrentContext | None] = ContextVar(
-    'mtflow_context',
-    default=None,
-)
-
-
-class _RunContext:
-    """Context manager for a run started through the fluent API."""
-
-    def __init__(self, context: _CurrentContext):
-        self._context = context
-
-    def __enter__(self) -> MTFlowRun:
-        if _current_context.get() is not self._context:
-            raise RuntimeError("This run is no longer active")
-        return self._context.run
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_val: BaseException | None,
-        exc_tb: TracebackType | None,
-    ) -> bool:
-        context = _current_context.get()
-        if context is None:
-            return False
-        if context is not self._context:
-            raise RuntimeError(
-                "The active run changed before its context exited"
-            )
-
-        if exc_type is KeyboardInterrupt:
-            status = RunStatus.CANCELLED
-        elif exc_type is not None:
-            status = RunStatus.FAILED
-        else:
-            status = RunStatus.COMPLETED
-
-        end_run(status)
-        return False
+# the fluent API's client, reused by every mtflow.start_run() of its env
+_active_client: ContextVar[MTFlowClient | None] = ContextVar('mtflow_active_client', default=None)
+# the last run started by mtflow.start_run(), active while it's running
+_active_run: ContextVar[MTFlowRun | None] = ContextVar('mtflow_active_run', default=None)
 
 
 def active_run() -> MTFlowRun | None:
-    """Returns the run started by mtflow.start_run(), if any. Runs from client.start_run() are never returned here."""
-    context = _current_context.get()
-    return context.run if context is not None else None
+    """Returns the running run started by mtflow.start_run(), if any. Runs from client.start_run() are never returned here."""
+    run = _active_run.get()
+    # a run ended by its with block or by its client is no longer active
+    return run if run is not None and run.status.is_running() else None
 
 
 def active_client() -> MTFlowClient | None:
-    """Returns the client of the run started by mtflow.start_run(), if any."""
-    context = _current_context.get()
-    return context.client if context is not None else None
+    """Returns the client used by mtflow.start_run(), if any."""
+    return _active_client.get()
 
 
 def start_run(
@@ -86,21 +40,25 @@ def start_run(
     group: str | None=None,
     description: str='',
     **trackio_kwargs: Any,
-) -> _RunContext:
-    '''
+) -> MTFlowRun:
+    '''Starts a run with the active client and makes it the active run, see MTFlowClient.start_run().
+
     Args:
+        env: the run's env; the active client is reused if it has the same env, otherwise replaced
         project: project name, default will be used if not provided
         name: run name, default will be used if not provided
         group: optional group for organizing related runs
         description: description of the run
-        client: client this run belongs to; a new client is created if omitted
     '''
-    if _current_context.get() is not None:
+    if active_run() is not None:
         raise RuntimeError(
             "A run is already active; end it before starting another"
         )
 
-    client = MTFlowClient(env=env)
+    client = _active_client.get()
+    if client is None or client.env != Environment(env.upper()):
+        client = MTFlowClient(env=env)
+        _active_client.set(client)
     run = client.start_run(
         project=project,
         name=name,
@@ -108,36 +66,29 @@ def start_run(
         description=description,
         **trackio_kwargs,
     )
-    context = _CurrentContext(client=client, run=run)
-    _current_context.set(context)
-    return _RunContext(context)
+    _active_run.set(run)
+    return run
 
 
 def end_run(status: RunStatus | str = RunStatus.COMPLETED) -> None:
-    """Ends the active run and clears the fluent client/run pair."""
-    context = _current_context.get()
-    if context is None:
+    """Ends the active run."""
+    run, client = active_run(), _active_client.get()
+    if run is None or client is None:
         raise RuntimeError("No active run")
-
-    try:
-        client, run = context.client, context.run
-        client.end_run(run_id=run.id, status=status)
-    finally:
-        _current_context.set(None)
+    client.end_run(run_id=run.id, status=status)
 
 
-def log(metrics: dict[str, Any], step: int | None = None) -> None:
-    """Logs metrics to the active run.
-
-    Args:
-        metrics: dictionary of metrics to log
-        step: step number; if not provided, it is incremented automatically
-    """
-    context = _current_context.get()
-    if context is None:
+def log(
+    metrics: dict[str, Any] | None = None,
+    step: int | None = None,
+    *,
+    analytics: dict[str, float] | None = None,
+) -> None:
+    """Logs to the active run, see BaseTrackingStore.log()."""
+    run, client = active_run(), _active_client.get()
+    if run is None or client is None:
         raise RuntimeError("No active run")
-
-    context.client.tracking.log(run_id=context.run.id, metrics=metrics, step=step)
+    client.tracking.log(run_id=run.id, metrics=metrics, step=step, analytics=analytics)
 
 
 def __getattr__(name: str):

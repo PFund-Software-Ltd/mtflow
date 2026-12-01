@@ -3,7 +3,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from pfeed.io.duckdb_io import DuckDBIO
     from pfeed.io.sql_io import SqlIO
 
     from mtflow.tracing.stores.base import BaseTracingStore
@@ -24,9 +23,9 @@ class MTFlowClient:
     def __init__(
         self,
         env: Environment | str,
-        server_url: str | None = DEFAULT_SERVER_URL,
+        server_url: str | None = None,
         tracking_io: SqlIO | None = None,
-        tracing_io: DuckDBIO | None = None,
+        tracing_io: SqlIO | None = None,
     ) -> None:
 
         '''
@@ -36,14 +35,16 @@ class MTFlowClient:
                 the persisted config. If it resolves to empty, mtflow runs locally
                 without a server.
         '''
-        # TODO: remote stores aren't supported yet
-        if server_url != self.DEFAULT_SERVER_URL:
-            raise NotImplementedError("custom server_url is not supported yet")
-
         self._server_url = self._resolve_server_url(server_url)
+        # TODO: remote stores aren't supported yet, remove once RemoteTrackingStore is implemented
+        if self._server_url:
+            raise NotImplementedError(
+                f'server_url={self._server_url!r} is not supported yet, mtflow only runs locally '
+                '(leave server_url and the MTFLOW_SERVER_URL env var unset)'
+            )
         self._check_no_io_with_server(tracking_io, tracing_io)
         self._tracking = self._create_tracking_store(tracking_io)
-        # self._tracing = self._create_tracing_store(tracing_io)
+        self._tracing = self._create_tracing_store(tracing_io)
         self._env = Environment(env.upper())
         setup_logging(env=self._env)
 
@@ -52,9 +53,9 @@ class MTFlowClient:
         return self._env
 
     @property
-    def server_url(self) -> str:
-        '''Empty when running locally without a server.'''
-        return self.server_url
+    def server_url(self) -> str | None:
+        '''None when running locally without a server.'''
+        return self._server_url
 
     @property
     def tracking(self) -> BaseTrackingStore:
@@ -70,7 +71,7 @@ class MTFlowClient:
         return os.getenv('MTFLOW_SERVER_URL') or None
 
     def _check_no_io_with_server(
-        self, tracking_io: SqlIO | None, tracing_io: DuckDBIO | None
+        self, tracking_io: SqlIO | None, tracing_io: SqlIO | None
     ) -> None:
         '''With a server_url the server owns all storage, so an io would be silently ignored.'''
         if not self._server_url:
@@ -90,7 +91,7 @@ class MTFlowClient:
             return RemoteTrackingStore(self._server_url)
         return LocalTrackingStore(io)
 
-    def _create_tracing_store(self, io: DuckDBIO | None) -> BaseTracingStore:
+    def _create_tracing_store(self, io: SqlIO | None) -> BaseTracingStore:
         '''The only place that decides local vs remote tracing.'''
         from mtflow.tracing.stores import LocalTracingStore, RemoteTracingStore
 
@@ -107,7 +108,14 @@ class MTFlowClient:
         description: str = '',
         **trackio_kwargs: Any,
      ) -> MTFlowRun:
-        return self.tracking.start_run(
+        '''Starts a RUNNING run, use it in a with block to end it on exit:
+
+            with client.start_run() as run:
+                ...
+
+        The run ends COMPLETED, FAILED on an exception or CANCELLED on KeyboardInterrupt.
+        '''
+        run = self.tracking.start_run(
             env=self._env,
             project=project,
             name=name,
@@ -115,6 +123,8 @@ class MTFlowClient:
             description=description,
             **trackio_kwargs,
         )
+        run._client = self
+        return run
 
     def end_run(
         self,

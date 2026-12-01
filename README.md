@@ -1,8 +1,6 @@
 # mtflow
 
-Machine Trading Lifecycle
-
-> **This library is NOT ready for use, please wait for 0.1.0 release.**
+Machine Trading Lifecycle, currently only integrated with [pfund](https://github.com/PFund-Software-Ltd/pfund)
 
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?logo=discord&logoColor=white)](https://discord.gg/vqpS94tpdp)
 [![X](https://img.shields.io/twitter/follow/pfund_ai?style=social)](https://x.com/pfund_ai)

@@ -53,10 +53,17 @@ class BaseTrackingStore(ABC):
         self,
         *,
         run_id: str,
-        metrics: dict[str, Any],
+        metrics: dict[str, Any] | None = None,
         step: int | None = None,
+        analytics: dict[str, float] | None = None,
     ) -> None:
-        '''Logs metrics to a RUNNING run, step is auto-incremented if not given.'''
+        '''Logs to a RUNNING run.
+
+        Args:
+            metrics: series for Trackio's dashboard, e.g. equity per bar, never saved in mtflow.db
+            step: the metrics' step, auto-incremented if not given
+            analytics: results of the run, e.g. {"sharpe": 1.2}, saved on the run's row when it ends
+        '''
         ...
 
     def close(self) -> None:

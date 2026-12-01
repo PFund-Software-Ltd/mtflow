@@ -11,7 +11,7 @@ from pfeed.enums import DataAccessType, DataProviderType
 from pfeed.source import BaseSource, SourceMetadata
 
 from mtflow._pfeed_source.data_category import MTFlowDataCategory
-from mtflow._pfeed_source.feed import MTFlowTrackingFeed
+from mtflow._pfeed_source.tracking.feed import MTFlowTrackingFeed
 
 
 class MTFlow[PipelineT: bool = Literal[False]](BaseSource[PipelineT]):

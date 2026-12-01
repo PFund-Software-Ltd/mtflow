@@ -49,34 +49,24 @@ class LocalTrackingStore(BaseTrackingStore):
     ) -> MTFlowRun:
         from mtflow.tracking.integrations.trackio import init_trackio_run
 
-        run = MTFlowRun(
-            env=env,
-            project=project,
-            name=name or self._derive_next_run_name(env=env, project=project),
+        # with name=None, the next name is allocated and the run recorded in one transaction
+        run = self._feed.register_run(
+            env,
+            project,
+            io=self.io,
+            name=name,
             group=group,
             description=description,
         )
-        if run.id not in self._runs:
-            self._runs[run.id] = run
-        else:
-            raise RuntimeError(f'run id {run.id!r} already exists')
+        # registered after it's recorded, so a run that failed to be recorded is never tracked;
+        # a duplicate run id is rejected by the table's primary key
+        self._runs[run.id] = run
 
         if trackio_kwargs:
             trackio_run = init_trackio_run(run, **trackio_kwargs)
             self._trackio_runs[run.id] = trackio_run
 
         return run
-
-    def _derive_next_run_name(self, *, env: Environment | str, project: str) -> str:
-        '''Returns the next free run name within (env, project), e.g. run_001.
-
-        The read of the highest run number and the insert of the new run must
-        happen in one transaction, otherwise concurrent runs can get the same name.
-        '''
-        # TODO: derive from SQLite, e.g. MAX(run_number) WHERE env = ? AND project = ?
-        # raise NotImplementedError
-        # FIXME
-        return "run_001"
 
     def end_run(
         self,
@@ -85,7 +75,8 @@ class LocalTrackingStore(BaseTrackingStore):
         status: RunStatus | str = RunStatus.COMPLETED,
     ) -> None:
         run = self.get_run(run_id)
-        run.end(status)  # validates status before Trackio is touched
+        run._end(status)  # validates status before Trackio is touched
+        self._feed.save_run(run, io=self.io)
         # NOTE: Trackio's atexit cleanup can't see runs created in an isolated
         # Context, so they must be finished here or buffered metrics are lost.
         if trackio_run := self._trackio_runs.pop(run_id, None):
@@ -101,17 +92,20 @@ class LocalTrackingStore(BaseTrackingStore):
         self,
         *,
         run_id: str,
-        metrics: dict[str, Any],
+        metrics: dict[str, Any] | None = None,
         step: int | None = None,
+        analytics: dict[str, float] | None = None,
     ) -> None:
         run = self.get_run(run_id=run_id)
         if not run.status.is_running():
             raise RuntimeError(
                 f'{run} is not running, cannot log'
             )
-
-        trackio_run = self._trackio_runs.get(run_id)
-        if trackio_run is None:
-            raise RuntimeError(f'run {run_id!r} has no Trackio run')
-
-        trackio_run.log(metrics, step=step)
+        if analytics:
+            # in memory only, end_run() saves them with the run
+            run.analytics.update(analytics)
+        if metrics:
+            trackio_run = self._trackio_runs.get(run_id)
+            if trackio_run is None:
+                raise RuntimeError(f'{run} has no Trackio run to log metrics to')
+            trackio_run.log(metrics, step=step)
