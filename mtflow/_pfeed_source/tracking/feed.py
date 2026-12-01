@@ -14,6 +14,7 @@ from pfund_blocks.enums.env import Environment
 
 from mtflow._pfeed_source.data_category import MTFlowDataCategory
 from mtflow._pfeed_source.tracking.data_handler import MTFlowRunDataHandler
+from mtflow.enums import RunStatus
 from mtflow.tracking.run import MTFlowRun
 
 
@@ -121,6 +122,11 @@ class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
 
         Read back as runs with no client, so they can't be ended or logged to.
         '''
+        # enums are stored by value, so e.g. 'completed' must become RunStatus.COMPLETED to match
+        if (env := where.get('env')) is not None:
+            where['env'] = Environment(str(env).upper())
+        if (status := where.get('status')) is not None:
+            where['status'] = RunStatus(str(status).upper())
         return self._handler.read_runs(where)
 
     def _get_default_transformations(

@@ -4,13 +4,12 @@ from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
     from pfeed.io.sql_io import Connection, SqlTable, Where
+    from pfund_blocks.enums.env import Environment
 
 import re
 
 from pfeed.base.sql_data_handler import SqlDataHandler
-from pfund_blocks.enums.env import Environment
 
-from mtflow.enums import RunStatus
 from mtflow.tracking.run import MTFlowRun
 
 
@@ -33,13 +32,10 @@ class MTFlowRunDataHandler(SqlDataHandler):
     def read_runs(
         self, where: Where | None = None, *, conn: Connection | None = None
     ) -> list[MTFlowRun]:
-        '''Returns the recorded runs matching `where` (all if None), e.g. {'project': 'demo'}, in no particular order.'''
-        where = dict(where or {})
-        # enums are stored by value, so e.g. 'completed' must become RunStatus.COMPLETED to match
-        if (env := where.get('env')) is not None:
-            where['env'] = Environment(str(env).upper())
-        if (status := where.get('status')) is not None:
-            where['status'] = RunStatus(str(status).upper())
+        '''Returns the recorded runs matching `where` (all if None), e.g. {'project': 'demo'}, in no particular order.
+
+        Enum columns are matched by the enum, e.g. RunStatus.COMPLETED, not 'completed' (see the feed's read_runs()).
+        '''
         with self.transaction(conn) as tx_conn:
             frame = self._io.read(MTFlowRun.table, where, conn=tx_conn)
         return MTFlowRun.from_frame(frame)
