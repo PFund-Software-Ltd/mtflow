@@ -104,15 +104,16 @@ def read_runs(*, env: Environment | str, **where: Any) -> list[MTFlowRun]:
 
 def show(
     *,
-    env: Environment | str,
-    project: str = BaseTrackingStore.DEFAULT_PROJECT_NAME,
     block_thread: bool | None = None,
     open_browser: bool = True,
     **show_kwargs: Any,
 ) -> Any:
-    """Launches Trackio's dashboard of the env's project, see MTFlowClient.show()."""
-    return _get_client(env).show(
-        project,
+    """Launches the dashboard showing the active run, see BaseTrackingStore.show_run()."""
+    run, client = active_run(), _active_client.get()
+    if run is None or client is None:
+        raise RuntimeError("No active run")
+    return client.show(
+        run_id=run.id,
         block_thread=block_thread,
         open_browser=open_browser,
         **show_kwargs,

@@ -119,3 +119,29 @@ class LocalTrackingStore(BaseTrackingStore):
 
     def read_runs(self, **where: Any) -> list[MTFlowRun]:
         return self.feed.read_runs(**where)
+
+    def show_run(
+        self,
+        *,
+        run_id: str,
+        block_thread: bool | None = None,
+        open_browser: bool = True,
+        **show_kwargs: Any,
+    ) -> Any:
+        from mtflow.tracking.integrations.trackio import show_trackio
+
+        run = self.get_run(run_id)
+        run._show()
+        # NOTE: mtflow has no dashboard of its own yet (see run._show()), so Trackio's is the dashboard,
+        # which only has runs paired with a Trackio run; see show_trackio() for show_kwargs
+        if run_id not in self._trackio_runs:
+            raise RuntimeError(
+                f'{run} has no Trackio run to show, start it with Trackio kwargs, e.g. config={{...}}'
+            )
+        return show_trackio(
+            run.env,
+            run.project,
+            block_thread=block_thread,
+            open_browser=open_browser,
+            **show_kwargs,
+        )

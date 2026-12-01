@@ -71,6 +71,25 @@ class BaseTrackingStore(ABC):
         '''Returns the recorded runs matching the column values, e.g. read_runs(project='demo'), all if none given.'''
         ...
 
+    @abstractmethod
+    def show_run(
+        self,
+        *,
+        run_id: str,
+        block_thread: bool | None = None,
+        open_browser: bool = True,
+        **show_kwargs: Any,
+    ) -> Any:
+        '''Launches the dashboard showing the run (and the other runs of its env and project).
+
+        Args:
+            block_thread: if True, blocks until Ctrl+C, e.g. to browse finished runs;
+                False returns at once, e.g. to log while watching, the dashboard stops when the process exits;
+                None blocks, except in a notebook
+            open_browser: if True, opens the dashboard in a browser tab
+        '''
+        ...
+
     def close(self) -> None:
         '''Releases the store's resources, e.g. connections, no-op by default.'''
         return None

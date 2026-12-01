@@ -51,6 +51,29 @@ class MTFlowRun(SqlDataModel):
     # the client that started the run and ends it, set by MTFlowClient.start_run(); None for a run only in memory
     _client: MTFlowClient | None = PrivateAttr(default=None)
 
+    def show(
+        self,
+        *,
+        block_thread: bool | None = None,
+        open_browser: bool = True,
+        **show_kwargs: Any,
+    ) -> Any:
+        '''Launches the dashboard showing the run through its client's tracking store, see BaseTrackingStore.show_run().
+
+        Args:
+            block_thread: if True, blocks until Ctrl+C; False returns at once, e.g. to keep logging,
+                the dashboard stops when the process exits; None blocks, except in a notebook
+            open_browser: if True, opens the dashboard in a browser tab
+        '''
+        if self._client is None:
+            raise RuntimeError(f'{self} has no client to show it, start it with MTFlowClient.start_run()')
+        return self._client.tracking.show_run(
+            run_id=self.id,
+            block_thread=block_thread,
+            open_browser=open_browser,
+            **show_kwargs,
+        )
+
     def end(self, status: RunStatus | str = RunStatus.COMPLETED) -> None:
         '''Ends the run through its client, which records it and finishes its Trackio run.'''
         if self._client is None:
@@ -68,6 +91,11 @@ class MTFlowRun(SqlDataModel):
             )
         self.status = RunStatus(status.upper())
         self.end_time = get_utc_now()
+
+    def _show(self) -> None:
+        '''Shows the run in mtflow's own dashboard, called by the tracking store's show_run().'''
+        # NOTE: the place to launch mtflow's own dashboard in the future; does nothing for now,
+        # the tracking store shows the run's paired Trackio run in Trackio's dashboard
 
     def log(
         self,
