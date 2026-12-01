@@ -6,8 +6,6 @@ from typing import TYPE_CHECKING, Any, ClassVar, Literal, override
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-    from pfeed.io.sql_io import SqlIO
-
     from mtflow._pfeed_source.source import MTFlow
 
 from pfeed.base.feed import BaseFeed
@@ -19,6 +17,12 @@ from mtflow._pfeed_source.tracking.data_handler import MTFlowRunDataHandler
 from mtflow.tracking.run import MTFlowRun
 
 
+# NOTE: a conscious break from pfeed's dataflow pattern, where a feed builds a dataflow
+# (create_dataflow()) from a request, and the dataflow creates the data handler from the data model
+# to read/write. Tracking has no request and no pipeline: writes are eager single rows, transactional
+# (e.g. name allocation + insert) and must raise, so register_run()/save_run() use the handler directly.
+# If later on it wants to follow pfeed's dataflow pattern,
+# SqlDataHandler will need to integrate with BaseDataHandler (created by dataflow) in pfeed
 class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
     BaseFeed[
         'MTFlow[PipelineT]',
@@ -50,6 +54,8 @@ class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
         super().__init__(
             data_source, pipeline_mode=pipeline_mode, num_workers=num_workers
         )
+        # one handler kept for the feed's life, so its tables are created once (see SqlDataHandler.transaction())
+        self._handler = self.DataHandler(data_source.io)
 
     @classmethod
     def create_data_model(  # ty: ignore[incompatible-method-override]
@@ -77,7 +83,6 @@ class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
         env: Environment | str,
         project: str,
         *,
-        io: SqlIO,
         name: str | None = None,
         group: str | None = None,
         description: str = '',
@@ -88,29 +93,35 @@ class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
             name: the run's name, unique in its (env, project).
                 None allocates the next one, e.g. run_043 after run_042: the name is allocated and the run recorded
                 in one transaction, so concurrent runs (e.g. other processes of an Optuna study) get different names.
-            io: the database to record the run in.
         '''
-        handler = self.DataHandler(io)
+        handler = self._handler
         with handler.transaction() as conn:
             if name is None:
                 # validated as the run's env would be, the handler filters by it
                 name = handler.next_run_name(Environment(env), project, conn=conn)
-            run = self.create_data_model(
+            run = self.create_run(
                 env, project, name, group=group, description=description
             )
             handler.save_run(run, conn=conn)
         return run
 
-    def save_run(self, run: MTFlowRun, *, io: SqlIO) -> None:
+    def save_run(self, run: MTFlowRun) -> None:
         '''Records the run's current state, eagerly, replacing the recorded one, e.g. when the run ends.
 
         Errors raise, nothing is recorded and swallowed like in a dataflow.
 
         Args:
             run: the run to record, its whole state is written.
-            io: the database to record the run in.
         '''
-        self.DataHandler(io).save_run(run)
+        self._handler.save_run(run)
+
+    # NOTE: a quick read in place of pfeed's retrieve(), which goes through a dataflow
+    def read_runs(self, **where: Any) -> list[MTFlowRun]:
+        '''Returns the recorded runs matching the column values, e.g. read_runs(project='demo'), all if none given.
+
+        Read back as runs with no client, so they can't be ended or logged to.
+        '''
+        return self._handler.read_runs(where)
 
     def _get_default_transformations(
         self, request: BaseRequest, /

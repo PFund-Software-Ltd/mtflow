@@ -126,6 +126,13 @@ class MTFlowClient:
         run._client = self
         return run
 
+    def read_runs(self, **where: Any) -> list[MTFlowRun]:
+        '''Returns the client's env's recorded runs matching the column values, e.g. read_runs(project='demo').
+
+        Read back from the database: they have no client, so they can't be ended or logged to.
+        '''
+        return self.tracking.read_runs(env=self._env, **where)
+
     def end_run(
         self,
         *,

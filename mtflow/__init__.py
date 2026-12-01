@@ -32,6 +32,15 @@ def active_client() -> MTFlowClient | None:
     return _active_client.get()
 
 
+def _get_client(env: Environment | str) -> MTFlowClient:
+    '''Returns the active client if it has the env, otherwise replaces it with a new one.'''
+    client = _active_client.get()
+    if client is None or client.env != Environment(env.upper()):
+        client = MTFlowClient(env=env)
+        _active_client.set(client)
+    return client
+
+
 def start_run(
     *,
     env: Environment | str,
@@ -55,10 +64,7 @@ def start_run(
             "A run is already active; end it before starting another"
         )
 
-    client = _active_client.get()
-    if client is None or client.env != Environment(env.upper()):
-        client = MTFlowClient(env=env)
-        _active_client.set(client)
+    client = _get_client(env)
     run = client.start_run(
         project=project,
         name=name,
@@ -91,6 +97,11 @@ def log(
     client.tracking.log(run_id=run.id, metrics=metrics, step=step, analytics=analytics)
 
 
+def read_runs(*, env: Environment | str, **where: Any) -> list[MTFlowRun]:
+    """Returns the env's recorded runs matching the column values, see MTFlowClient.read_runs()."""
+    return _get_client(env).read_runs(**where)
+
+
 def __getattr__(name: str):
     if name == "__version__":
         from importlib.metadata import version
@@ -110,6 +121,7 @@ __all__ = (  # noqa: RUF022
     'active_run',
     'start_run',
     "end_run",
+    'read_runs',
 )
 
 def __dir__():

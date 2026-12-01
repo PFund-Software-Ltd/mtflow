@@ -66,6 +66,11 @@ class BaseTrackingStore(ABC):
         '''
         ...
 
+    @abstractmethod
+    def read_runs(self, **where: Any) -> list[MTFlowRun]:
+        '''Returns the recorded runs matching the column values, e.g. read_runs(project='demo'), all if none given.'''
+        ...
+
     def close(self) -> None:
         '''Releases the store's resources, e.g. connections, no-op by default.'''
         return None

@@ -6,6 +6,7 @@ if TYPE_CHECKING:
     from pfeed.io.sql_io import SqlIO
     from trackio.run import Run as TrackioRun
 
+    from mtflow._pfeed_source.tracking.feed import MTFlowTrackingFeed
     from mtflow.typing import RunId
 
 from pfund_blocks.enums.env import Environment
@@ -17,10 +18,8 @@ from mtflow.tracking.stores.base import BaseTrackingStore
 
 class LocalTrackingStore(BaseTrackingStore):
     def __init__(self, io: SqlIO | None = None):
-        import pfeed as pe
-
         self._io = io  # None means use the default SQLite file, opened on first use
-        self._feed = pe.MTFlow().tracking_feed
+        self._feed: MTFlowTrackingFeed | None = None
         self._runs: dict[RunId, MTFlowRun] = {}
         self._trackio_runs: dict[RunId, TrackioRun] = {}
 
@@ -37,6 +36,15 @@ class LocalTrackingStore(BaseTrackingStore):
             self._io = pe.SQLiteIO(str(get_config().data_path / self.DEFAULT_DB_FILENAME))
         return self._io
 
+    @property
+    def feed(self) -> MTFlowTrackingFeed:
+        # NOTE: created lazily, after the io it's bound to
+        if self._feed is None:
+            import pfeed as pe
+
+            self._feed = pe.MTFlow(io=self.io).tracking_feed
+        return self._feed
+
     def start_run(
         self,
         *,
@@ -50,10 +58,9 @@ class LocalTrackingStore(BaseTrackingStore):
         from mtflow.tracking.integrations.trackio import init_trackio_run
 
         # with name=None, the next name is allocated and the run recorded in one transaction
-        run = self._feed.register_run(
+        run = self.feed.register_run(
             env,
             project,
-            io=self.io,
             name=name,
             group=group,
             description=description,
@@ -76,7 +83,7 @@ class LocalTrackingStore(BaseTrackingStore):
     ) -> None:
         run = self.get_run(run_id)
         run._end(status)  # validates status before Trackio is touched
-        self._feed.save_run(run, io=self.io)
+        self.feed.save_run(run)
         # NOTE: Trackio's atexit cleanup can't see runs created in an isolated
         # Context, so they must be finished here or buffered metrics are lost.
         if trackio_run := self._trackio_runs.pop(run_id, None):
@@ -109,3 +116,6 @@ class LocalTrackingStore(BaseTrackingStore):
             if trackio_run is None:
                 raise RuntimeError(f'{run} has no Trackio run to log metrics to')
             trackio_run.log(metrics, step=step)
+
+    def read_runs(self, **where: Any) -> list[MTFlowRun]:
+        return self.feed.read_runs(**where)

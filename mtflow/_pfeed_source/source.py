@@ -6,6 +6,7 @@ if TYPE_CHECKING:
     from enum import StrEnum
 
     from pfeed.base.feed import BaseFeed
+    from pfeed.io.sql_io import SqlIO
 
 from pfeed.enums import DataAccessType, DataProviderType
 from pfeed.source import BaseSource, SourceMetadata
@@ -30,3 +31,25 @@ class MTFlow[PipelineT: bool = Literal[False]](BaseSource[PipelineT]):
     )
 
     tracking_feed: MTFlowTrackingFeed[PipelineT]
+
+    def __init__(
+        self,
+        *,
+        io: SqlIO,
+        pipeline_mode: bool = False,
+        num_workers: int | None = None,
+    ):
+        '''
+        Args:
+            io: the database every feed of the source reads and writes,
+                for feeds in different databases, use one source per io,
+                e.g. pe.MTFlow(io=io1).tracking_feed, pe.MTFlow(io=io2).tracing_feed
+        '''
+        # NOTE: unlike pfeed's sources, where io is only given at load(), mtflow's feeds read and write
+        # one database in every call; set before super().__init__(), which creates the feeds
+        self._io = io
+        super().__init__(pipeline_mode=pipeline_mode, num_workers=num_workers)
+
+    @property
+    def io(self) -> SqlIO:
+        return self._io
