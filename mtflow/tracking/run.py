@@ -62,7 +62,7 @@ class MTFlowRun(SqlDataModel):
 
         Args:
             block_thread: if True, blocks until Ctrl+C; False returns at once, e.g. to keep logging,
-                the dashboard stops when the process exits; None blocks, except in a notebook
+                the dashboard stops when the process exits; None blocks only if the run is finished and not in a notebook
             open_browser: if True, opens the dashboard in a browser tab
         '''
         if self._client is None:

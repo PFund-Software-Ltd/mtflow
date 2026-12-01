@@ -135,7 +135,6 @@ class MTFlowClient:
 
     def show(
         self,
-        *,
         run_id: str,
         block_thread: bool | None = None,
         open_browser: bool = True,
@@ -151,7 +150,6 @@ class MTFlowClient:
 
     def end_run(
         self,
-        *,
         run_id: str,
         status: RunStatus | str = RunStatus.COMPLETED,
     ) -> None:

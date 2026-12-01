@@ -138,6 +138,10 @@ class LocalTrackingStore(BaseTrackingStore):
             raise RuntimeError(
                 f'{run} has no Trackio run to show, start it with Trackio kwargs, e.g. config={{...}}'
             )
+        if block_thread is None and run.status.is_running():
+            # NOTE: a running run still has metrics to log, blocking would stop it;
+            # otherwise None is left to Trackio, which blocks in a script but not in a notebook
+            block_thread = False
         return show_trackio(
             run.env,
             run.project,

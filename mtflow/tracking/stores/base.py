@@ -85,7 +85,7 @@ class BaseTrackingStore(ABC):
         Args:
             block_thread: if True, blocks until Ctrl+C, e.g. to browse finished runs;
                 False returns at once, e.g. to log while watching, the dashboard stops when the process exits;
-                None blocks, except in a notebook
+                None blocks only if the run is finished and not in a notebook
             open_browser: if True, opens the dashboard in a browser tab
         '''
         ...

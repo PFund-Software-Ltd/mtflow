@@ -103,7 +103,6 @@ def read_runs(*, env: Environment | str, **where: Any) -> list[MTFlowRun]:
 
 
 def show(
-    *,
     block_thread: bool | None = None,
     open_browser: bool = True,
     **show_kwargs: Any,
