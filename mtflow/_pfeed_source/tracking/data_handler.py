@@ -3,20 +3,20 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, ClassVar
 
 if TYPE_CHECKING:
-    from pfeed.io.sql_io import Connection, SQLTable
+    from pfeed.io.sql_io import Connection, SqlTable
     from pfund_blocks.enums.env import Environment
 
 import re
 
-from pfeed.base.sql_data_handler import SQLDataHandler
+from pfeed.base.sql_data_handler import SqlDataHandler
 
 from mtflow.tracking.run import MTFlowRun
 
 
-class MTFlowRunDataHandler(SQLDataHandler):
+class MTFlowRunDataHandler(SqlDataHandler):
     '''Persists mtflow's runs through a SqlIO, one row per run (see MTFlowRun).'''
 
-    tables: ClassVar[tuple[SQLTable, ...]] = (MTFlowRun.table,)
+    tables: ClassVar[tuple[SqlTable, ...]] = (MTFlowRun.table,)
     # names allocated by next_run_name(), e.g. run_001; a run named otherwise by the user doesn't count
     RUN_NAME_PREFIX: ClassVar[str] = 'run_'
     _RUN_NAME_PATTERN: ClassVar[re.Pattern[str]] = re.compile(rf'{RUN_NAME_PREFIX}(\d+)')

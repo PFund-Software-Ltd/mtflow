@@ -29,7 +29,7 @@ class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
     ]
 ):
     # NOTE: the tracked data models are SQL rows (pfeed's SqlDataModel), not pfeed's BaseDataModel,
-    # and the handler a SQLDataHandler, not pfeed's BaseDataHandler, so they are set on the feed:
+    # and the handler a SqlDataHandler, not pfeed's BaseDataHandler, so they are set on the feed:
     # MTFlowRun stays a plain row, free of feed plumbing
     DataModel: ClassVar[type[MTFlowRun]] = MTFlowRun
     DataHandler: ClassVar[type[MTFlowRunDataHandler]] = MTFlowRunDataHandler
