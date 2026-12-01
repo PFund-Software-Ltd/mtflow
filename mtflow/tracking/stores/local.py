@@ -128,13 +128,22 @@ class LocalTrackingStore(BaseTrackingStore):
         open_browser: bool = True,
         **show_kwargs: Any,
     ) -> Any:
-        from mtflow.tracking.integrations.trackio import show_trackio
+        from mtflow.tracking.integrations.trackio import has_trackio_run, show_trackio
 
-        run = self.get_run(run_id)
+        if run_id in self._runs:
+            run = self.get_run(run_id)
+        else:
+            # NOTE: a run started by another process (e.g. yesterday's) is read back from the database;
+            # only show_run() does this, end_run() and log() only act on runs started by this store
+            runs = self.feed.read_runs(id=run_id)
+            if not runs:
+                raise KeyError(f'run {run_id!r} not found')
+            run = runs[0]
         run._show()
         # NOTE: mtflow has no dashboard of its own yet (see run._show()), so Trackio's is the dashboard,
         # which only has runs paired with a Trackio run; see show_trackio() for show_kwargs
-        if run_id not in self._trackio_runs:
+        # a running Trackio run is held in memory, a finished one (ended here or elsewhere) is looked up in trackio.db
+        if run_id not in self._trackio_runs and not has_trackio_run(run):
             raise RuntimeError(
                 f'{run} has no Trackio run to show, start it with Trackio kwargs, e.g. config={{...}}'
             )
