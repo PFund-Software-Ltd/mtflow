@@ -8,14 +8,15 @@ if TYPE_CHECKING:
 
 import re
 
-from mtflow._pfeed_source.sql_data_handler import SQLDataHandler
+from pfeed.base.sql_data_handler import SQLDataHandler
+
 from mtflow.tracking.run import MTFlowRun
 
 
 class MTFlowRunDataHandler(SQLDataHandler):
     '''Persists mtflow's runs through a SqlIO, one row per run (see MTFlowRun).'''
 
-    Tables: ClassVar[tuple[SQLTable, ...]] = (MTFlowRun.table,)
+    tables: ClassVar[tuple[SQLTable, ...]] = (MTFlowRun.table,)
     # names allocated by next_run_name(), e.g. run_001; a run named otherwise by the user doesn't count
     RUN_NAME_PREFIX: ClassVar[str] = 'run_'
     _RUN_NAME_PATTERN: ClassVar[re.Pattern[str]] = re.compile(rf'{RUN_NAME_PREFIX}(\d+)')
