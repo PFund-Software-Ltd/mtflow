@@ -3,10 +3,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, ClassVar
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from pfund_blocks.enums.env import Environment
 
     from mtflow.tracking.run import MTFlowRun
-    from mtflow.typing import RunId
+    from mtflow.typing import ArtifactName, RunId
 
 from abc import ABC, abstractmethod
 
@@ -64,6 +66,48 @@ class BaseTrackingStore(ABC):
             metrics: series for Trackio's dashboard, e.g. equity per bar, never saved in mtflow.db
             step: the metrics' step, auto-incremented if not given
             analytics: results of the run, e.g. {"sharpe": 1.2}, saved on the run's row when it ends
+        '''
+        ...
+
+    @abstractmethod
+    def log_artifact(
+        self,
+        run_id: str,
+        name: ArtifactName,
+        type: str,
+        path: str | Path,
+        *,
+        description: str = '',
+        metadata: dict[str, Any] | None = None,
+        digest: str | None = None,
+    ) -> None:
+        '''Records a file or dir as an artifact the RUNNING run made, in Trackio's dashboard.
+
+        The files are referenced by their path, never copied. Does nothing if the run has no Trackio run.
+
+        Args:
+            name: the artifact's name, e.g. "models.lgbm", each run that logs it makes a new version
+            type: the artifact's type, e.g. "model"
+            path: the file or dir
+            description: shown on the artifact's page
+            metadata: shown on the version's page, must be JSON-serializable
+            digest: a short fingerprint that identifies the files' content: the same digest means
+                the same content, a different one means it changed.
+                Trackio uses it to version the artifact: if the paths and digest are the same as the
+                latest version's, it reuses that version, otherwise it creates a new one.
+                None lets Trackio compute it, by hashing (sha256) every file, which reads them all.
+                A given digest is used as is for every file, no file is read, e.g. pfund passes the
+                hashes of what produced a component's files (its setup, source code and data), so a new
+                version is created exactly when pfund would consider the old files stale.
+        '''
+        ...
+
+    @abstractmethod
+    def use_artifact(self, run_id: str, name: ArtifactName, run_name: str) -> None:
+        '''Records that the RUNNING run used the artifact `name` logged by the run `run_name`, of the same env and project.
+
+        Only links the runs in Trackio's dashboard, nothing is loaded.
+        Does nothing if either run has no Trackio run, or `run_name` didn't log `name`.
         '''
         ...
 

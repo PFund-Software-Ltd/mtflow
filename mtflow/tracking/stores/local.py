@@ -7,7 +7,9 @@ if TYPE_CHECKING:
     from trackio.run import Run as TrackioRun
 
     from mtflow._pfeed_source.tracking.feed import MTFlowTrackingFeed
-    from mtflow.typing import RunId
+    from mtflow.typing import ArtifactName, ArtifactVersion, RunId
+
+from pathlib import Path
 
 from pfund_blocks.enums.env import Environment
 
@@ -119,6 +121,66 @@ class LocalTrackingStore(BaseTrackingStore):
             if trackio_run is None:
                 raise RuntimeError(f'{run} has no Trackio run to log metrics to')
             trackio_run.log(metrics, step=step)
+
+    def log_artifact(
+        self,
+        run_id: str,
+        name: ArtifactName,
+        type: str,
+        path: str | Path,
+        *,
+        description: str = '',
+        metadata: dict[str, Any] | None = None,
+        digest: str | None = None,
+    ) -> None:
+        from mtflow.tracking.integrations.trackio import log_trackio_artifact
+
+        run = self.get_run(run_id=run_id)
+        if not run.status.is_running():
+            raise RuntimeError(f'{run} is not running, cannot log an artifact')
+        # NOTE: artifacts are only tracked in Trackio for now, so without a Trackio run there is nothing to record
+        trackio_run = self._trackio_runs.get(run_id)
+        if trackio_run is None:
+            return
+        version = log_trackio_artifact(
+            trackio_run,
+            name=name,
+            type=type,
+            path=Path(path),
+            description=description,
+            metadata=metadata,
+            digest=digest,
+        )
+        # in memory only, end_run() saves them with the run; use_artifact() of a later run looks it up there
+        run.artifacts[name] = version
+
+    def use_artifact(self, run_id: str, name: ArtifactName, run_name: str) -> None:
+        from mtflow.tracking.integrations.trackio import use_trackio_artifact
+
+        run = self.get_run(run_id=run_id)
+        if not run.status.is_running():
+            raise RuntimeError(f'{run} is not running, cannot use an artifact')
+        trackio_run = self._trackio_runs.get(run_id)
+        if trackio_run is None:
+            return
+        version = self._get_artifact_version(run, name, run_name)
+        if version is None:
+            return
+        use_trackio_artifact(trackio_run, f'{name}:{version}')
+
+    def _get_artifact_version(
+        self, run: MTFlowRun, name: ArtifactName, run_name: str
+    ) -> ArtifactVersion | None:
+        '''The Trackio version of the artifact `name` logged by the run `run_name` of `run`'s (env, project), None if none.'''
+        run_name = run_name.lower()  # stored lowered, see MTFlowRun._lower_names()
+        # a run of this store first: a running one has its artifacts in memory only, see log_artifact()
+        producers = [
+            r for r in self._runs.values()
+            if (r.env, r.project, r.name) == (run.env, run.project, run_name)
+        ] or self.feed.read_runs(env=run.env, project=run.project, run_name=run_name)
+        if not producers:
+            return None
+        return producers[0].artifacts.get(name)
 
     def search_runs(self, **where: Any) -> list[MTFlowRun]:
         return self.feed.read_runs(**where)

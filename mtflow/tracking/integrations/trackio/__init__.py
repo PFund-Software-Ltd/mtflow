@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from trackio.run import Run as TrackioRun
 
     from mtflow.tracking.run import MTFlowRun
+    from mtflow.typing import ArtifactName, ArtifactVersion
 
 import os
 from contextvars import Context
@@ -81,3 +82,48 @@ def show_trackio(env: Environment, project: str, **show_kwargs: Any) -> Any:
 
     _assert_trackio_dir(env, project, project_path)
     return trackio.show(project=project, **show_kwargs)
+
+
+def log_trackio_artifact(
+    run: TrackioRun,
+    *,
+    name: ArtifactName,
+    type: str,
+    path: Path,
+    description: str = '',
+    metadata: dict[str, Any] | None = None,
+    digest: str | None = None,
+) -> ArtifactVersion:
+    '''Logs the file or dir at `path` to the run as a reference and returns its version, e.g. "v2".
+
+    A reference records the files' paths, not their bytes: the files stay where they are.
+    With a digest, every file is fingerprinted with it instead of being hashed by Trackio,
+    see DigestFileHandler.
+    '''
+    import trackio
+
+    artifact = trackio.Artifact(
+        name=name,
+        type=type,
+        description=description or None,
+        metadata=metadata,
+    )
+    uri = path.resolve().as_uri()
+    if digest is None:
+        artifact.add_reference(uri)
+    else:
+        # NOTE: imports trackio, which is already imported with the Trackio run
+        from mtflow.tracking.integrations.trackio.references import DIGEST_FILE_HANDLER
+
+        with DIGEST_FILE_HANDLER.digest(path, digest):
+            artifact.add_reference(uri)
+    logged = run.log_artifact(artifact)
+    return cast('ArtifactVersion', logged.version)
+
+
+def use_trackio_artifact(run: TrackioRun, spec: str) -> None:
+    '''Records the run as a user of the artifact `spec`, e.g. "models.lgbm:v2".
+
+    Only the record is wanted, the artifact handle Trackio returns is dropped.
+    '''
+    run.use_artifact(spec)
