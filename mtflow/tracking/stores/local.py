@@ -120,7 +120,7 @@ class LocalTrackingStore(BaseTrackingStore):
                 raise RuntimeError(f'{run} has no Trackio run to log metrics to')
             trackio_run.log(metrics, step=step)
 
-    def read_runs(self, **where: Any) -> list[MTFlowRun]:
+    def search_runs(self, **where: Any) -> list[MTFlowRun]:
         return self.feed.read_runs(**where)
 
     def show_run(

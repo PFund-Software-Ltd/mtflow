@@ -68,8 +68,8 @@ class BaseTrackingStore(ABC):
         ...
 
     @abstractmethod
-    def read_runs(self, **where: Any) -> list[MTFlowRun]:
-        '''Returns the recorded runs matching the column values, e.g. read_runs(project='demo'), all if none given.'''
+    def search_runs(self, **where: Any) -> list[MTFlowRun]:
+        '''Returns the recorded runs matching the column values, e.g. search_runs(project='demo'), all if none given.'''
         ...
 
     @abstractmethod

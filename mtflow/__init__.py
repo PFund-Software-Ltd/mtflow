@@ -100,9 +100,9 @@ def log(
     client.tracking.log(run_id=run.id, metrics=metrics, step=step, analytics=analytics)
 
 
-def read_runs(*, env: Environment | str, **where: Any) -> list[MTFlowRun]:
-    """Returns the env's recorded runs matching the column values, see MTFlowClient.read_runs()."""
-    return _get_client(env).read_runs(**where)
+def search_runs(*, env: Environment | str, **where: Any) -> list[MTFlowRun]:
+    """Returns the env's recorded runs matching the column values, see MTFlowClient.search_runs()."""
+    return _get_client(env).search_runs(**where)
 
 
 def show(
@@ -141,7 +141,7 @@ __all__ = (  # noqa: RUF022
     'active_run',
     'start_run',
     "end_run",
-    'read_runs',
+    'search_runs',
     'show',
 )
 
