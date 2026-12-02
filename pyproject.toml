@@ -26,8 +26,8 @@ requires-python = ">=3.13"
 dependencies = [
     "pfeed>=0.0.25",
     "litestar[standard]>=3.0.0b0",  # TEMP: use main branch before v3 release
-    "logfire>=6.0.1",
-    "trackio[cpu,gpu]>=0.45.1",
+    "logfire>=6.1.0",
+    "trackio[cpu,gpu]>=0.46.0",
     "optuna>=5.1.0",
     "optuna-dashboard>=0.21.0",
 ]
@@ -43,7 +43,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "afterpython[marimo]>=0.5.3",
+    "afterpython[marimo]>=0.5.5",
 ]
 
 [project.scripts]
@@ -61,7 +61,7 @@ repository = "https://github.com/PFund-Software-Ltd/mtflow"
 documentation = "https://mtflow.pfund.ai/doc"
 
 [build-system]
-requires = ["uv_build>=0.13.9,<0.14.0"]
+requires = ["uv_build>=0.13.12,<0.14.0"]
 build-backend = "uv_build"
 
 [tool.uv]

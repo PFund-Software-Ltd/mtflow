@@ -40,8 +40,8 @@ just = ">=1.59.0"
 pfeed = ">=0.0.25"
 # TEMP: use main branch before v3 release
 litestar = { git = "https://github.com/litestar-org/litestar.git", branch = "main", extras = ["standard"] }
-logfire = ">=6.0.1"
-trackio = { version = ">=0.45.1", extras = ["cpu", "gpu"] }
+logfire = ">=6.1.0"
+trackio = { version = ">=0.46.0", extras = ["cpu", "gpu"] }
 optuna = ">=5.1.0"
 optuna-dashboard = ">=0.21.0"
 
@@ -51,7 +51,7 @@ optuna-dashboard = ">=0.21.0"
 
 [feature.dev.pypi-dependencies]
 mtflow = { path = ".", editable = true }
-afterpython = { version = ">=0.5.3", extras = ["marimo"] }
+afterpython = { version = ">=0.5.5", extras = ["marimo"] }
 # TEMP
 pfund = { path = "../pfund", editable = true, extras = ['sklearn'] }
 pfeed = { path = "../pfeed", editable = true }
