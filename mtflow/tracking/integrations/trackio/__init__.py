@@ -33,7 +33,7 @@ def _assert_trackio_dir(env: Environment, project: str, project_path: Path) -> N
     '''
     from trackio.utils import TRACKIO_DIR
 
-    if TRACKIO_DIR != project_path:
+    if project_path != TRACKIO_DIR:
         raise RuntimeError(
             f'Trackio is locked to {TRACKIO_DIR!s} for this process, '
             f'cannot use (env={env}, project={project!r}) in {project_path!s}; '

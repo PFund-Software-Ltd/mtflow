@@ -12,18 +12,21 @@ from pfeed.enums import DataAccessType, DataProviderType
 from pfeed.source import BaseSource, SourceMetadata
 
 from mtflow._pfeed_source.data_category import MTFlowDataCategory
+from mtflow._pfeed_source.tracing.feed import MTFlowTracingFeed
 from mtflow._pfeed_source.tracking.feed import MTFlowTrackingFeed
 
 
 class MTFlow[PipelineT: bool = Literal[False]](BaseSource[PipelineT]):
     Feeds: ClassVar[dict[StrEnum, type[BaseFeed]]] = {  # ty: ignore[incompatible-attribute-override]
         MTFlowDataCategory.TRACKING_DATA: MTFlowTrackingFeed,
+        MTFlowDataCategory.TRACING_DATA: MTFlowTracingFeed,
     }
     metadata: ClassVar[SourceMetadata] = SourceMetadata(
         name='MTFLOW',
         url='https://mtflow.pfund.ai',
         data_categories={
             MTFlowDataCategory.TRACKING_DATA: {},
+            MTFlowDataCategory.TRACING_DATA: {},
         },
         # the data is produced by mtflow itself
         provider_type=DataProviderType.VENUE,
@@ -31,6 +34,7 @@ class MTFlow[PipelineT: bool = Literal[False]](BaseSource[PipelineT]):
     )
 
     tracking_feed: MTFlowTrackingFeed[PipelineT]
+    tracing_feed: MTFlowTracingFeed[PipelineT]
 
     def __init__(
         self,

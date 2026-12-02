@@ -21,7 +21,7 @@ def enable_tracing(
     '''
     Turns tracing on for every @mtflow.trace and with mtflow.trace(...) in this process, and sets up Logfire for it.
     Tracing is off by default, traced functions and blocks then run as plain code.
-    Everything Logfire records (traces, OTel log records, metrics) is saved to mtflow's tracing store.
+    Everything Logfire records (traces and metrics) is saved to mtflow's tracing store.
     Args:
         use_logfire_cloud: also sends traces to Logfire cloud, which needs Logfire credentials
             (LOGFIRE_TOKEN, a .logfire/ project from `logfire-cli init`, or LOGFIRE_API_KEY), otherwise Logfire raises.
@@ -46,12 +46,14 @@ def enable_tracing(
         )
 
     import logfire
-    from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
     from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
     from opentelemetry.sdk.trace.export import BatchSpanProcessor
 
-    from mtflow.tracing.exporter import LogRecordsExporter, MetricsExporter, TraceExporter
-    from mtflow.tracing.run_tagger import RunTagger
+    from mtflow.tracing.integrations.logfire.exporter import (
+        MetricsExporter,
+        TraceExporter,
+    )
+    from mtflow.tracing.integrations.logfire.run_tagger import RunTagger
     from mtflow.tracing.stores import create_tracing_store
 
     # NOTE: one store for the whole process, like mlflow's exporter; clients read from their own store
@@ -66,15 +68,6 @@ def enable_tracing(
         RunTagger(),
         BatchSpanProcessor(TraceExporter(log_traces=store.log_traces)),
     ]
-    # OTel log records, e.g. GenAI events of LLM instrumentations
-    advanced = logfire_kwargs.get('advanced') or logfire.AdvancedOptions()
-    logfire_kwargs['advanced'] = dataclasses.replace(
-        advanced,
-        log_record_processors=[
-            *advanced.log_record_processors,
-            BatchLogRecordProcessor(LogRecordsExporter(log_records=store.log_records)),
-        ],
-    )
     # metrics, e.g. logfire.metric_counter(...); metrics=False turns Logfire's metrics off, so there's nothing to save
     metrics = logfire_kwargs.get('metrics')
     if metrics is not False:
@@ -87,7 +80,7 @@ def enable_tracing(
 
     # NOTE: mtflow configures Logfire, users never call logfire.configure()
     logfire.configure(**mtflow_kwargs, **logfire_kwargs)
-    # a with-block's trace records the user's line, not mtflow/tracing/trace.py;
+    # a with-block's trace records the user's line, not mtflow/tracing/integrations/logfire/trace.py;
     # only needed when mtflow isn't in site-packages, e.g. an editable install
     logfire.add_non_user_code_prefix(config.package_path)
     config._is_tracing = True

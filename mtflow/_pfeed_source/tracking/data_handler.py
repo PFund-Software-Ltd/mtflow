@@ -13,7 +13,7 @@ from pfeed.base.sql_data_handler import SqlDataHandler
 from mtflow.tracking.run import MTFlowRun
 
 
-class MTFlowRunDataHandler(SqlDataHandler):
+class MTFlowTrackingDataHandler(SqlDataHandler):
     '''Persists mtflow's runs through a SqlIO, one row per run (see MTFlowRun).'''
 
     tables: ClassVar[tuple[SqlTable, ...]] = (MTFlowRun.table,)

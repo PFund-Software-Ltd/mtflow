@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, LiteralString, overload
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from mtflow.tracking.run import MTFlowRun
 
 from contextvars import ContextVar
@@ -12,8 +14,8 @@ from pfund_blocks.enums.env import Environment
 from mtflow.client import MTFlowClient
 from mtflow.config import configure, configure_logging, get_config
 from mtflow.enums import RunStatus
-from mtflow.tracing.setup import enable_tracing
-from mtflow.tracing.trace import trace
+from mtflow.tracing.integrations.logfire.setup import enable_tracing
+from mtflow.tracing.integrations.logfire.trace import _LogfireTrace
 from mtflow.tracking.stores.base import BaseTrackingStore
 
 # the fluent API's client, reused by every mtflow.start_run() of its env
@@ -122,6 +124,36 @@ def show(
         open_browser=open_browser,
         **show_kwargs,
     )
+
+
+@overload
+def trace[**P, R](func: Callable[P, R], /) -> Callable[P, R]: ...
+@overload
+def trace(name: LiteralString | None = None, /, *, record_return: bool = False, **attributes: Any) -> _LogfireTrace: ...
+def trace(
+    func_or_name: Callable[..., Any] | LiteralString | None = None,
+    /,
+    *,
+    record_return: bool = False,
+    **attributes: Any,
+) -> Callable[..., Any] | _LogfireTrace:
+    """Traces a function call or a block of code, nested under the current trace.
+    Off until mtflow.enable_tracing(); while off, traced functions and blocks run as plain code.
+
+    @mtflow.trace                                       # named after the function
+    @mtflow.trace('trade {symbol}', record_return=True)  # {symbol} is filled from the function's arguments
+    with mtflow.trace('check risk', qty=qty) as t:      # a block, with explicit attributes
+        t.set_attribute('approved', True)
+
+    Args:
+        func_or_name: the function, for the bare @mtflow.trace; otherwise the trace's name (a template),
+            required for a with-block, defaults to the function's name for a decorator.
+        record_return: records the function's return value in the trace's 'return' attribute, decorator only.
+        attributes: the trace's attributes, with-block only; a decorated function's come from its arguments.
+    """
+    if callable(func_or_name):
+        return _LogfireTrace(record_return=record_return)(func_or_name)
+    return _LogfireTrace(func_or_name, record_return=record_return, **attributes)
 
 
 def __getattr__(name: str):

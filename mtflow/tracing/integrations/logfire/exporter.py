@@ -29,7 +29,7 @@ from opentelemetry.sdk.metrics.export import (
 from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
 from opentelemetry.trace import StatusCode
 
-from mtflow.tracing.run_tagger import RUN_ID_ATTRIBUTE
+from mtflow.tracing.integrations.logfire.run_tagger import RUN_ID_ATTRIBUTE
 
 _logger = logging.getLogger('mtflow')
 
@@ -77,7 +77,7 @@ def to_span_dict(span: ReadableSpan) -> dict[str, Any]:
 
 
 def to_log_record_dict(log_record: ReadableLogRecord) -> dict[str, Any]:
-    '''An OTel log record (e.g. an LLM instrumentation's GenAI event) as a plain dict,
+    '''An OTel log record as a plain dict, see LogRecordsExporter,
     linked to the span it was emitted in by trace_id and span_id, both None outside any trace.'''
     record = log_record.log_record
     return {
@@ -150,6 +150,9 @@ class LogRecordsExporter(LogRecordExporter):
 
     Wrapped in OTel's BatchLogRecordProcessor, which works like BatchSpanProcessor, see TraceExporter.
     NOTE: log records travel apart from spans, they're linked to their trace by trace_id when read back.
+    NOTE: unused, kept as a reminder: enable_tracing() doesn't wire it and mtflow.db has no log records table.
+    Through Logfire, only logfire.instrument_monty() emits OTel log records; logfire.span(), logfire.info()
+    and the LLM integrations (e.g. instrument_pydantic_ai(), instrument_openai()) all record spans.
     '''
 
     def __init__(self, log_records: LogRecords):

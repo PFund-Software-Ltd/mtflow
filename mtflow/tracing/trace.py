@@ -1,119 +1,94 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, LiteralString, cast, overload
+from typing import Any, ClassVar, Literal
 
-if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
-    from contextlib import AbstractContextManager
-    from types import TracebackType
+from pfeed.base.sql_data_model import SqlDataModel
+from pfeed.io.sql_io import Index
+from pydantic import Field
 
-    from logfire import LogfireSpan
-
-import functools
-import inspect
-
-from mtflow.config import get_config
+# NOTE: times are kept as OTel's ns since epoch (INTEGER columns), not timestamps,
+# which would round them to microseconds;
+# ids and names are named trace_id, span_name etc., not id and name, like MTFlowRun's run_id and run_name
 
 
-class _Trace:
-    """What mtflow.trace(...) returns: a decorator (-> logfire.instrument) and a context manager (-> logfire.span).
+class MTFlowTrace(SqlDataModel):
+    '''A trace, i.e. one whole traced operation, e.g. one trade() call, also its row in the traces table.
 
-    When tracing is off, both are plain: the function is called as is and the block just runs, Logfire is never touched.
-    NOTE: internally a trace of one call or block is a Logfire span; users only see "trace".
-    """
+    Its spans are MTFlowSpan rows with its trace_id; its top-level span gives its name, times and status.
+    A trace that never finished (e.g. the process exited in the middle of it) has no top-level span,
+    so it has no name, end time, duration or status.
+    '''
 
-    def __init__(self, name: LiteralString | None = None, /, *, record_return: bool = False, **attributes: Any):
-        self._name = name
-        self._record_return = record_return
-        self._attributes = attributes
-        # Logfire's span of the current with-block, None when tracing is off
-        self._span_cm: AbstractContextManager[LogfireSpan] | None = None
-        self._span: LogfireSpan | None = None
+    table_name: ClassVar[str] = 'traces'
+    primary_key: ClassVar[tuple[str, ...]] = ('trace_id',)
+    indexes: ClassVar[tuple[Index, ...]] = (
+        # a run's traces, e.g. every trace of a backtest
+        Index('traces_run_id', ('run_id',)),
+    )
 
-    def __call__[**P, R](self, func: Callable[P, R]) -> Callable[P, R]:
-        if self._attributes:
-            # a function's trace gets its attributes from the function's arguments
-            raise TypeError(
-                f'mtflow.trace() as a decorator takes no attributes, got {sorted(self._attributes)}; '
-                + "they're only for a with-block, e.g. with mtflow.trace('check risk', qty=qty)"
-            )
-        import logfire
-
-        # Logfire's version of func, called instead of func when tracing is on
-        traced = logfire.instrument(self._name, record_return=self._record_return)(func)
-
-        if inspect.iscoroutinefunction(func):
-            # NOTE: an async wrapper, so the decorated function still looks async to inspect, e.g. to Litestar
-            async_func = cast("Callable[P, Awaitable[Any]]", func)
-            async_traced = cast("Callable[P, Awaitable[Any]]", traced)
-
-            @functools.wraps(func)
-            async def async_wrapper(*args: P.args, **kwargs: P.kwargs) -> Any:
-                if get_config().is_tracing():
-                    return await async_traced(*args, **kwargs)
-                return await async_func(*args, **kwargs)
-
-            return cast("Callable[P, R]", async_wrapper)
-
-        @functools.wraps(func)
-        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
-            if get_config().is_tracing():
-                return traced(*args, **kwargs)
-            return func(*args, **kwargs)
-
-        return wrapper
-
-    def __enter__(self) -> _Trace:
-        if self._name is None:
-            raise TypeError("mtflow.trace() as a with-block needs a name, e.g. with mtflow.trace('check risk'):")
-        if get_config().is_tracing():
-            import logfire
-
-            self._span_cm = logfire.span(self._name, **self._attributes)
-            self._span = self._span_cm.__enter__()
-        return self
-
-    def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_value: BaseException | None,
-        traceback: TracebackType | None,
-    ) -> None:
-        if self._span_cm is not None:
-            span_cm, self._span_cm, self._span = self._span_cm, None, None
-            span_cm.__exit__(exc_type, exc_value, traceback)
-
-    def set_attribute(self, key: str, value: Any) -> None:
-        """Sets an attribute on the with-block's trace, a no-op when tracing is off."""
-        if self._span is not None:
-            self._span.set_attribute(key, value)
+    trace_id: str = Field(description='32 hex chars, shared by every span of the trace')
+    trace_name: str | None = Field(default=None, description='the top-level span\'s name')
+    run_id: str | None = Field(
+        default=None,
+        description='the run active when the trace started (mtflow.run_id), None if there was none',
+    )
+    is_complete: bool = Field(
+        default=True,
+        description='False when the trace never finished, e.g. the process exited in the middle of it',
+    )
+    start_time_ns: int = Field(description='when the trace started, its earliest span\'s start if it never finished')
+    end_time_ns: int | None = None
+    duration_ms: float | None = None
+    status: Literal['ok', 'error'] | None = Field(
+        default=None,
+        description='the top-level span\'s status, error if an exception escaped the trace, None if it never finished',
+    )
+    error: str | None = Field(default=None, description='the error message when status is error')
 
 
-@overload
-def trace[**P, R](func: Callable[P, R], /) -> Callable[P, R]: ...
-@overload
-def trace(name: LiteralString | None = None, /, *, record_return: bool = False, **attributes: Any) -> _Trace: ...
-def trace(
-    func_or_name: Callable[..., Any] | LiteralString | None = None,
-    /,
-    *,
-    record_return: bool = False,
-    **attributes: Any,
-) -> Callable[..., Any] | _Trace:
-    """Traces a function call or a block of code, nested under the current trace.
-    Off until mtflow.enable_tracing(); while off, traced functions and blocks run as plain code.
+class MTFlowSpan(SqlDataModel):
+    '''One timed step of a trace, also its row in the spans table, see mtflow.tracing.integrations.logfire.exporter.to_span_dict().'''
 
-    @mtflow.trace                                       # named after the function
-    @mtflow.trace('trade {symbol}', record_return=True)  # {symbol} is filled from the function's arguments
-    with mtflow.trace('check risk', qty=qty) as t:      # a block, with explicit attributes
-        t.set_attribute('approved', True)
+    table_name: ClassVar[str] = 'spans'
+    primary_key: ClassVar[tuple[str, ...]] = ('trace_id', 'span_id')
+    # deleting a trace deletes its spans
+    constraints: ClassVar[tuple[str, ...]] = (
+        'FOREIGN KEY ("trace_id") REFERENCES "traces" ("trace_id") ON DELETE CASCADE',
+    )
 
-    Args:
-        func_or_name: the function, for the bare @mtflow.trace; otherwise the trace's name (a template),
-            required for a with-block, defaults to the function's name for a decorator.
-        record_return: records the function's return value in the trace's 'return' attribute, decorator only.
-        attributes: the trace's attributes, with-block only; a decorated function's come from its arguments.
-    """
-    if callable(func_or_name):
-        return _Trace(record_return=record_return)(func_or_name)
-    return _Trace(func_or_name, record_return=record_return, **attributes)
+    trace_id: str
+    span_id: str = Field(description='16 hex chars')
+    parent_span_id: str | None = Field(default=None, description='None for the top-level span')
+    span_name: str
+    start_time_ns: int
+    end_time_ns: int
+    duration_ms: float
+    status: Literal['ok', 'error'] = Field(
+        description='error if an exception escaped the span, i.e. it was raised in it or in a child span and not caught'
+    )
+    error: str | None = Field(default=None, description='the error message when status is error')
+    attributes: dict[str, Any] = Field(default_factory=dict)
+
+
+class MTFlowMetricPoint(SqlDataModel):
+    '''A data point of a Logfire metric, also its row in the metrics table, see mtflow.tracing.integrations.logfire.exporter.MetricsExporter.
+
+    A counter's or gauge's point has a value, a histogram's has count, sum, min and max.
+    NOTE: metrics are process-wide, not part of any trace;
+    counters are exported as deltas, so a counter's total is the sum of its points' values.
+    '''
+
+    table_name: ClassVar[str] = 'metrics'
+    indexes: ClassVar[tuple[Index, ...]] = (
+        Index('metrics_metric_name_time_ns', ('metric_name', 'time_ns')),
+    )
+
+    metric_name: str
+    unit: str | None = None
+    time_ns: int
+    attributes: dict[str, Any] = Field(default_factory=dict)
+    value: float | None = None
+    count: int | None = None
+    sum: float | None = None
+    min: float | None = None
+    max: float | None = None

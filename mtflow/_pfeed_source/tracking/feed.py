@@ -1,62 +1,22 @@
-# ty: ignore[incompatible-attribute-override]
+# ty: ignore[incompatible-mutable-override]
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar, Literal, override
+from typing import Any, ClassVar, Literal
 
-if TYPE_CHECKING:
-    from collections.abc import Callable
-
-    from mtflow._pfeed_source.source import MTFlow
-
-from pfeed.base.feed import BaseFeed
-from pfeed.base.requests.base_request import BaseRequest
 from pfund_blocks.enums.env import Environment
 
+from mtflow._pfeed_source.base.feed import MTFlowBaseFeed
 from mtflow._pfeed_source.data_category import MTFlowDataCategory
-from mtflow._pfeed_source.tracking.data_handler import MTFlowRunDataHandler
+from mtflow._pfeed_source.tracking.data_handler import MTFlowTrackingDataHandler
 from mtflow.enums import RunStatus
 from mtflow.tracking.run import MTFlowRun
 
 
-# NOTE: a conscious break from pfeed's dataflow pattern, where a feed builds a dataflow
-# (create_dataflow()) from a request, and the dataflow creates the data handler from the data model
-# to read/write. Tracking has no request and no pipeline: writes are eager single rows, transactional
-# (e.g. name allocation + insert) and must raise, so register_run()/save_run() use the handler directly.
-# If later on it wants to follow pfeed's dataflow pattern,
-# SqlDataHandler will need to integrate with BaseDataHandler (created by dataflow) in pfeed
-class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
-    BaseFeed[
-        'MTFlow[PipelineT]',
-        BaseRequest,
-        # NOTE: a SqlDataModel, BaseFeed bounds it to BaseDataModel; the ignores go away once pfeed allows SQL data models
-        MTFlowRun,  # ty: ignore[invalid-type-arguments]
-        PipelineT,
-    ]
-):
-    # NOTE: the tracked data models are SQL rows (pfeed's SqlDataModel), not pfeed's BaseDataModel,
-    # and the handler a SqlDataHandler, not pfeed's BaseDataHandler, so they are set on the feed:
-    # MTFlowRun stays a plain row, free of feed plumbing
+class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](MTFlowBaseFeed[MTFlowRun, PipelineT]):
     DataModel: ClassVar[type[MTFlowRun]] = MTFlowRun
-    DataHandler: ClassVar[type[MTFlowRunDataHandler]] = MTFlowRunDataHandler
+    DataHandler: ClassVar[type[MTFlowTrackingDataHandler]] = MTFlowTrackingDataHandler
     data_domain: ClassVar[MTFlowDataCategory] = MTFlowDataCategory.TRACKING_DATA
-
-    @override
-    def __init__(
-        self,
-        data_source: MTFlow[PipelineT],
-        pipeline_mode: bool = False,
-        num_workers: int | None = None,
-    ):
-        # eager, one call per record, there is nothing to queue and run later
-        if pipeline_mode:
-            raise ValueError(
-                f'{type(self).__name__} doesn\'t support pipeline mode, pipeline_mode must be False'
-            )
-        super().__init__(
-            data_source, pipeline_mode=pipeline_mode, num_workers=num_workers
-        )
-        # one handler kept for the feed's life, so its tables are created once (see SqlDataHandler.transaction())
-        self._handler = self.DataHandler(data_source.io)
+    _handler: MTFlowTrackingDataHandler
 
     @classmethod
     def create_data_model(  # ty: ignore[incompatible-method-override]
@@ -131,12 +91,3 @@ class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
         if (status := where.get('status')) is not None:
             where['status'] = RunStatus(str(status).upper())
         return self._handler.read_runs(where)
-
-    def _get_default_transformations(
-        self, request: BaseRequest, /
-    ) -> list[Callable[..., Any]]:
-        return []
-
-    @override
-    def run(self, use_prefect: bool = False, **prefect_kwargs: Any) -> Any:
-        raise NotImplementedError('MTFlow Feed doesn\'t support pfeed\'s run() pattern')

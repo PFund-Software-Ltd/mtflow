@@ -5,7 +5,7 @@ class MTFlowDataCategory(StrEnum):
     '''Data categories of mtflow's data source, i.e. the keys of MTFlow.Feeds.'''
 
     TRACKING_DATA = 'TRACKING_DATA'
-    # TODO: TRACING_DATA = 'TRACING_DATA'
+    TRACING_DATA = 'TRACING_DATA'
 
     @property
     def feed_name(self) -> str:
