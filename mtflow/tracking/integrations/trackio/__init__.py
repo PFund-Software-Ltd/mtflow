@@ -122,7 +122,7 @@ def log_trackio_artifact(
 
 
 def use_trackio_artifact(run: TrackioRun, spec: str) -> None:
-    '''Records the run as a user of the artifact `spec`, e.g. "models.lgbm:v2".
+    '''Records the run as a user of the artifact `spec`, e.g. "models.lgbm.model:v2".
 
     Only the record is wanted, the artifact handle Trackio returns is dropped.
     '''

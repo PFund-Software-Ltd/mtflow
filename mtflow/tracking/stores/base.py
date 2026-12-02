@@ -84,9 +84,12 @@ class BaseTrackingStore(ABC):
         '''Records a file or dir as an artifact the RUNNING run made, in Trackio's dashboard.
 
         The files are referenced by their path, never copied. Does nothing if the run has no Trackio run.
+        Logged right away: a dir's files are listed as they are now, files written into it later
+        need another call, so log a file or dir once it's written.
 
         Args:
-            name: the artifact's name, e.g. "models.lgbm", each run that logs it makes a new version
+            name: the artifact's name, e.g. "models.lgbm.model"; logged again with other paths or another digest,
+                in this run or a later one, it gets a new version, the run keeps the latest in run.artifacts
             type: the artifact's type, e.g. "model"
             path: the file or dir
             description: shown on the artifact's page
@@ -97,8 +100,8 @@ class BaseTrackingStore(ABC):
                 latest version's, it reuses that version, otherwise it creates a new one.
                 None lets Trackio compute it, by hashing (sha256) every file, which reads them all.
                 A given digest is used as is for every file, no file is read, e.g. pfund passes the
-                hashes of what produced a component's files (its setup, source code and data), so a new
-                version is created exactly when pfund would consider the old files stale.
+                hashes of what produced a component's model (its setup, source code and data), so a new
+                version is created exactly when pfund would consider the old model stale.
         '''
         ...
 

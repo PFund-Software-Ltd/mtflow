@@ -57,7 +57,7 @@ class MTFlowRun(SqlDataModel):
     )
     artifacts: dict[ArtifactName, ArtifactVersion] = Field(
         default_factory=dict,
-        description='Trackio version of each artifact the run logged, e.g. {"models.lgbm": "v2"}, '
+        description='Trackio version of each artifact the run logged, the latest if logged more than once, e.g. {"models.lgbm.model": "v2"}, '
         'logged with log_artifact(), recorded when the run ends',
     )
 
