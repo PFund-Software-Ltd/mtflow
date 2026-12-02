@@ -54,9 +54,9 @@ class MTFlowRunDataHandler(SqlDataHandler):
                 MTFlowRun.table,
                 # NOTE: lowered as the stored project is, see MTFlowRun._lower_names()
                 where={'env': env, 'project': project.lower()},
-                columns=['name'],
+                columns=['run_name'],
                 conn=tx_conn,
-            )['name']
+            )['run_name']
         numbers = [
             int(match.group(1))
             for name in names

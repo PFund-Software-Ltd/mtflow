@@ -138,7 +138,7 @@ class LocalTrackingStore(BaseTrackingStore):
         else:
             # NOTE: a run started by another process (e.g. yesterday's) is read back from the database;
             # only show_run() does this, end_run() and log() only act on runs started by this store
-            runs = self.feed.read_runs(id=run_id)
+            runs = self.feed.read_runs(run_id=run_id)
             if not runs:
                 raise KeyError(f'run {run_id!r} not found')
             run = runs[0]

@@ -72,7 +72,7 @@ class MTFlowTrackingFeed[PipelineT: bool = Literal[False]](
         return cls.DataModel(
             env=env,
             project=project,
-            name=name,
+            run_name=name,
             group=group,
             description=description,
             metadata=metadata or {},

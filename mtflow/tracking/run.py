@@ -25,19 +25,21 @@ class MTFlowRun(SqlDataModel):
     '''
 
     table_name: ClassVar[str] = 'runs'
-    primary_key: ClassVar[tuple[str, ...]] = ('id',)
+    primary_key: ClassVar[tuple[str, ...]] = ('run_id',)
     indexes: ClassVar[tuple[Index, ...]] = (
         # a run's name is unique within its (env, project), e.g. run_001
-        Index('runs_env_project_name', ('env', 'project', 'name'), unique=True),
+        Index('runs_env_project_run_name', ('env', 'project', 'run_name'), unique=True),
     )
 
-    id: str = Field(
+    # NOTE: the fields are named run_id and run_name, not id and name, because they're also the columns,
+    # where a bare id or name is vague, e.g. in a join; code uses the id and name properties below
+    run_id: str = Field(
         default_factory=lambda: uuid.uuid4().hex,
         description='globally unique, opaque handle for this run',
     )
     env: Environment
     project: str
-    name: str = Field(description='name of the run, e.g. run_001')
+    run_name: str = Field(description='name of the run, e.g. run_001')
     group: str | None = Field(default=None)
     description: str = Field(default='', description='description of the run')
     metadata: dict[str, Any] = Field(
@@ -55,10 +57,20 @@ class MTFlowRun(SqlDataModel):
     # the client that started the run and ends it, set by MTFlowClient.start_run(); None for a run only in memory
     _client: MTFlowClient | None = PrivateAttr(default=None)
 
-    @field_validator('project', 'name', mode='before')
+    @field_validator('project', 'run_name', mode='before')
     @classmethod
     def _lower_names(cls, value: str) -> str:
         return value.lower()
+
+    @property
+    def id(self) -> str:
+        '''The run's id, stored in the run_id column.'''
+        return self.run_id
+
+    @property
+    def name(self) -> str:
+        '''The run's name, stored in the run_name column, e.g. run_001.'''
+        return self.run_name
 
     def show(
         self,
