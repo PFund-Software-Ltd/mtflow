@@ -52,10 +52,10 @@ class BaseTrackingStore(ABC):
     @abstractmethod
     def log(
         self,
-        *,
         run_id: str,
         metrics: dict[str, Any] | None = None,
         step: int | None = None,
+        *,
         analytics: dict[str, float] | None = None,
     ) -> None:
         '''Logs to a RUNNING run.
@@ -75,7 +75,6 @@ class BaseTrackingStore(ABC):
     @abstractmethod
     def show_run(
         self,
-        *,
         run_id: str,
         block_thread: bool | None = None,
         open_browser: bool = True,

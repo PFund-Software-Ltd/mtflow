@@ -100,10 +100,10 @@ class LocalTrackingStore(BaseTrackingStore):
 
     def log(
         self,
-        *,
         run_id: str,
         metrics: dict[str, Any] | None = None,
         step: int | None = None,
+        *,
         analytics: dict[str, float] | None = None,
     ) -> None:
         run = self.get_run(run_id=run_id)
@@ -125,7 +125,6 @@ class LocalTrackingStore(BaseTrackingStore):
 
     def show_run(
         self,
-        *,
         run_id: str,
         block_thread: bool | None = None,
         open_browser: bool = True,
