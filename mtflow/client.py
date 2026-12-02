@@ -92,12 +92,9 @@ class MTFlowClient:
         return LocalTrackingStore(io)
 
     def _create_tracing_store(self, io: SqlIO | None) -> BaseTracingStore:
-        '''The only place that decides local vs remote tracing.'''
-        from mtflow.tracing.stores import LocalTracingStore, RemoteTracingStore
+        from mtflow.tracing.stores import create_tracing_store
 
-        if self._server_url:
-            return RemoteTracingStore(self._server_url)
-        return LocalTracingStore(io)
+        return create_tracing_store(self._server_url, io)
 
     def start_run(
         self,

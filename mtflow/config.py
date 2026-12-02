@@ -96,6 +96,17 @@ class MTFlowConfig(Configuration):
 
         _ = load_env_file(verbose=False, override=False)
         super().__init__(project_name=project_name, source_file=__file__)
+        # set by enable_tracing(), for this process only, never saved
+        self._is_tracing = False
+
+    @property
+    def package_path(self) -> Path:
+        '''The folder of mtflow's code, e.g. .../site-packages/mtflow.'''
+        return self._paths.package_path
+
+    def is_tracing(self) -> bool:
+        '''Whether @mtflow.trace and with mtflow.trace(...) record traces, see enable_tracing().'''
+        return self._is_tracing
 
     def _initialize_from_data(self):
         self.num_workers = int(self._data.get('num_workers', 1))

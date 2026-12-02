@@ -12,6 +12,8 @@ from pfund_blocks.enums.env import Environment
 from mtflow.client import MTFlowClient
 from mtflow.config import configure, configure_logging, get_config
 from mtflow.enums import RunStatus
+from mtflow.tracing.setup import enable_tracing
+from mtflow.tracing.trace import trace
 from mtflow.tracking.stores.base import BaseTrackingStore
 
 # the fluent API's client, reused by every mtflow.start_run() of its env
@@ -134,6 +136,7 @@ __all__ = (  # noqa: RUF022
     '__version__',
     'configure',
     'configure_logging',
+    'enable_tracing',
     'get_config',
     'log',
     'active_client',
@@ -143,6 +146,7 @@ __all__ = (  # noqa: RUF022
     "end_run",
     'search_runs',
     'show',
+    'trace',
 )
 
 def __dir__():

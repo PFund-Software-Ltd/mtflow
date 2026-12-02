@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 if TYPE_CHECKING:
     from pfeed.io.sql_io import SqlIO
+
+    from mtflow.tracing.exporter import Trace
 
 import datetime
 
@@ -32,3 +34,12 @@ class LocalTracingStore(BaseTracingStore):
             # TODO: confirm pe.SQLiteIO's signature when pfeed's io is ready
             self._io = pe.SQLiteIO(str(get_config().data_path / self.DEFAULT_DB_FILENAME))
         return self._io
+
+    def log_traces(self, traces: list[Trace]) -> None:
+        raise NotImplementedError  # TODO
+
+    def log_records(self, records: list[dict[str, Any]]) -> None:
+        raise NotImplementedError  # TODO
+
+    def log_metrics(self, points: list[dict[str, Any]]) -> None:
+        raise NotImplementedError  # TODO
