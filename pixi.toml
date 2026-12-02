@@ -4,7 +4,7 @@ channels = ["conda-forge"]
 name = "mtflow"
 platforms = ["osx-arm64", "linux-aarch64", "linux-64", "win-64"]
 # NOTE: should match with setup-pixi in ci.yml
-requires-pixi = ">=0.84.1"
+requires-pixi = ">=0.85.0"
 # FIXME: set it back to "14 days" when the package is stable
 exclude-newer = "0d"
 
