@@ -73,6 +73,9 @@ exclude-newer-package = { uv_build = false, pfeed = false, pfund-blocks = false,
 module-name = "mtflow"
 module-root = ""
 
+[tool.ruff]
+extend = "afterpython/ruff.toml"
+
 # TEMP: use main branch before v3 release
 [tool.uv.sources]
 litestar = { git = "https://github.com/litestar-org/litestar.git", branch = "main" }

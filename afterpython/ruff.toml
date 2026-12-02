@@ -44,6 +44,7 @@ extend-select = [
 
 [lint.isort]
 combine-as-imports = true
+detect-same-package = false
 section-order = ["future", "typing", "standard-library", "third-party", "first-party", "local-folder"]
 
 [lint.isort.sections]
