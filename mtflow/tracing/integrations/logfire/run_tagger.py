@@ -17,7 +17,7 @@ class RunTagger(SpanProcessor):
     '''Tags a top-level trace with the id of the active run, i.e. the run started by mtflow.start_run().
 
     Only the top-level trace is tagged, the traces nested in it belong to the same run.
-    A trace started with no active run gets no run id.
+    A trace started with no active run gets no run id, and is never shown in Trackio, see enable_tracing().
     NOTE: runs on the thread that starts the trace, so it sees that thread's active run.
     '''
 

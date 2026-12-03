@@ -22,6 +22,10 @@ def enable_tracing(
     Turns tracing on for every @mtflow.trace and with mtflow.trace(...) in this process, and sets up Logfire for it.
     Tracing is off by default, traced functions and blocks then run as plain code.
     Everything Logfire records (traces and metrics) is saved to mtflow's tracing store.
+    UI: only a trace started in a run is also shown in Trackio's dashboard, under that run's Trackio run,
+    i.e. a run started with trackio_kwargs, see mtflow.start_run().
+    A trace started outside any run is only saved to the tracing store, mtflow has no UI for it by design,
+    since Trackio is run based; use Logfire cloud (use_logfire_cloud=True) to view such traces.
     Args:
         use_logfire_cloud: also sends traces to Logfire cloud, which needs Logfire credentials
             (LOGFIRE_TOKEN, a .logfire/ project from `logfire-cli init`, or LOGFIRE_API_KEY), otherwise Logfire raises.
@@ -54,10 +58,11 @@ def enable_tracing(
         TraceExporter,
     )
     from mtflow.tracing.integrations.logfire.run_tagger import RunTagger
-    from mtflow.tracing.stores import create_tracing_store
+    from mtflow.tracing.stores import LocalTracingStore
 
     # NOTE: one store for the whole process, like mlflow's exporter; clients read from their own store
-    store = create_tracing_store(io=io)
+    # TODO: remote stores aren't supported yet, see MTFlowClient
+    store = LocalTracingStore(io)
 
     # mtflow's hooks are added after the user's own, if any, never replacing them;
     # NOTE: OTel's batch processors and the metric reader queue what Logfire records and write it to the store

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, ClassVar
 
 if TYPE_CHECKING:
     from pfeed.io.sql_io import SqlIO
@@ -19,11 +19,15 @@ from mtflow.tracking.stores.base import BaseTrackingStore
 
 
 class LocalTrackingStore(BaseTrackingStore):
+    # every open Trackio run in the process, by run id, shared by all stores,
+    # so the tracing store can log a run's traces to it;
+    # TEMPORARY: class level only for the Trackio UI bridge, see mtflow.tracing.integrations.trackio
+    _trackio_runs: ClassVar[dict[RunId, TrackioRun]] = {}
+
     def __init__(self, io: SqlIO | None = None):
         self._io = io  # None means use the default SQLite file, opened on first use
         self._feed: MTFlowTrackingFeed | None = None
         self._runs: dict[RunId, MTFlowRun] = {}
-        self._trackio_runs: dict[RunId, TrackioRun] = {}
 
     @property
     def io(self) -> SqlIO:
@@ -78,6 +82,12 @@ class LocalTrackingStore(BaseTrackingStore):
             self._trackio_runs[run.id] = trackio_run
 
         return run
+
+    @classmethod
+    def get_trackio_run(cls, run_id: RunId) -> TrackioRun | None:
+        '''The run's Trackio run, None if the run was started without Trackio or has ended.
+        TEMPORARY: only for the Trackio UI bridge, see mtflow.tracing.integrations.trackio'''
+        return cls._trackio_runs.get(run_id)
 
     def end_run(
         self,

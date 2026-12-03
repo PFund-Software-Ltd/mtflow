@@ -92,9 +92,11 @@ class MTFlowClient:
         return LocalTrackingStore(io)
 
     def _create_tracing_store(self, io: SqlIO | None) -> BaseTracingStore:
-        from mtflow.tracing.stores import create_tracing_store
+        from mtflow.tracing.stores import LocalTracingStore, RemoteTracingStore
 
-        return create_tracing_store(self._server_url, io)
+        if self._server_url:
+            return RemoteTracingStore(self._server_url)
+        return LocalTracingStore(io)
 
     def start_run(
         self,
@@ -155,6 +157,9 @@ class MTFlowClient:
         run_id: str,
         status: RunStatus | str = RunStatus.COMPLETED,
     ) -> None:
+        from mtflow.tracing.integrations.trackio import flush_to_trackio
+
+        flush_to_trackio()  # TEMPORARY Trackio UI bridge, see mtflow.tracing.integrations.trackio
         return self.tracking.end_run(
             run_id=run_id,
             status=status

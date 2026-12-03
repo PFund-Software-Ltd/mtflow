@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from mtflow._pfeed_source.tracing.feed import MTFlowTracingFeed
     from mtflow.tracing.integrations.logfire.exporter import Trace
 
+from mtflow.tracing.integrations.trackio import log_to_trackio
 from mtflow.tracing.stores.base import BaseTracingStore
 from mtflow.tracing.trace import (
     MTFlowMetricPoint,
@@ -62,6 +63,7 @@ class LocalTracingStore(BaseTracingStore):
             for span in trace['spans']
         ]
         self.feed.save_traces(trace_rows, span_rows)
+        log_to_trackio(traces)  # TEMPORARY Trackio UI bridge, see mtflow.tracing.integrations.trackio
 
     def log_metrics(self, points: list[dict[str, Any]]) -> None:
         metric_points = [
