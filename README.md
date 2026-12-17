@@ -3,7 +3,7 @@
 Machine Trading Lifecycle, currently only integrated with [pfund](https://github.com/PFund-Software-Ltd/pfund)
 
 [![Discord](https://img.shields.io/badge/Discord-%235865F2.svg?logo=discord&logoColor=white)](https://discord.gg/vqpS94tpdp)
-[![X](https://img.shields.io/twitter/follow/pfund_ai?style=social)](https://x.com/pfund_ai)
+[![X](https://img.shields.io/twitter/follow/pfund_ai?style=social)](https://x.com/intent/follow?screen_name=pfund_ai)
 [![Downloads](https://static.pepy.tech/badge/mtflow/month)](https://pepy.tech/project/mtflow)
 [![PyPI](https://img.shields.io/pypi/v/mtflow.svg?cacheSeconds=300)](https://pypi.org/project/mtflow)
 ![PyPI - Support Python Versions](https://img.shields.io/pypi/pyversions/mtflow?cacheSeconds=300)
